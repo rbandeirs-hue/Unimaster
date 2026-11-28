@@ -1,6 +1,22 @@
 {% extends "base_academia.html" %}
 {% from 'components/_modal_baixa.html' import modal_baixa with context %}
 {% set menu_ativo = 'alunos' %}
+{# Cancela só este mês (ex.: o aluno não veio). O "Cancelar pacote" leva todas
+   as em aberto, e era a única opção na ficha. #}
+{% macro _cancelar_mes(m) -%}
+{%- set _mes = m.data_vencimento.strftime('%m/%Y') if m.data_vencimento else 'esta mensalidade' -%}
+<form method="POST" action="{{ url_for('financeiro.cancelar_cobranca') }}" style="display:inline"
+      data-confirmar="Cancelar só a mensalidade de {{ _mes }} (R$ {{ '%.2f'|format(m.valor or 0)|replace('.', ',') }})? As outras continuam como estão.">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="tipo" value="mensalidade_aluno">
+  <input type="hidden" name="registro_id" value="{{ m.id }}">
+  <input type="hidden" name="next" value="{{ request.full_path }}">
+  <button type="submit" class="sh__btn" style="padding:.3rem .65rem; font-size:.82rem"
+          title="Cancelar só a mensalidade de {{ _mes }}" aria-label="Cancelar mensalidade de {{ _mes }}">
+    <i class="bi bi-x-circle"></i>
+  </button>
+</form>
+{%- endmacro %}
 {% block title %}Ficha de {{ aluno.nome }}{% endblock %}
 
 {% block cabecalho %}{% endblock %}
@@ -548,6 +564,7 @@
                       data-vencimento="{{ m.data_vencimento.strftime('%Y-%m-%d') if m.data_vencimento else '' }}"
                       data-plano-id="{{ m.mensalidade_id or '' }}"
                       data-valor-total="{{ '%.2f'|format(m.valor or 0) }}">Registrar</button>
+              {{ _cancelar_mes(m) }}
               {% endif %}
             </div>
             {% endfor %}
@@ -696,6 +713,7 @@
                   data-vencimento="{{ m.data_vencimento.strftime('%Y-%m-%d') if m.data_vencimento else '' }}">
             <i class="bi bi-pencil"></i>
           </button>
+          {{ _cancelar_mes(m) }}
           {% endif %}
         </div>
         {% endfor %}

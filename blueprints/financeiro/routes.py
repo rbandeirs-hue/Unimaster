@@ -8654,12 +8654,54 @@ def cancelar_cobranca():
             flash("Cobrança não encontrada ou não pode ser cancelada.", "warning")
             conn.close()
             return redirect(request.referrer or url_for("financeiro.mensalidades_alunos", academia_id=academia_id))
+        aviso_familia = None
         if tipo == "mensalidade_aluno":
             cur.execute("UPDATE mensalidade_aluno SET status = 'cancelado' WHERE id = %s", (registro_id,))
+            # Mensalidade de um mês só (ex.: aluno não veio): se estava na
+            # cobrança única da família, sai dela e o total é refeito — senão a
+            # família continuava cobrada pelo valor cheio.
+            cur.execute(
+                """SELECT g.id, g.link FROM cobranca_grupo_item i
+                   JOIN cobranca_grupo g ON g.id = i.grupo_id AND g.status IN ('pendente', 'atrasado')
+                   WHERE i.mensalidade_aluno_id = %s""",
+                (registro_id,),
+            )
+            for gid, glink in cur.fetchall() or []:
+                cur.execute("DELETE FROM cobranca_grupo_item WHERE grupo_id = %s AND mensalidade_aluno_id = %s",
+                            (gid, registro_id))
+                cur.execute("SELECT COUNT(*), COALESCE(SUM(valor), 0) FROM cobranca_grupo_item WHERE grupo_id = %s",
+                            (gid,))
+                n, total = cur.fetchone()
+                if n:
+                    cur.execute("UPDATE cobranca_grupo SET valor_total = %s WHERE id = %s", (total, gid))
+                    aviso_familia = ("A cobrança da família foi refeita sem este mês."
+                                     + (" Reemita o link em Cobrança › Famílias — o atual ainda tem o valor antigo."
+                                        if glink else ""))
+                else:
+                    cur.execute("UPDATE cobranca_grupo SET status = 'cancelado' WHERE id = %s", (gid,))
+            cur.execute(
+                """SELECT m.id_academia, ma.valor FROM mensalidade_aluno ma
+                   JOIN mensalidades m ON m.id = ma.mensalidade_id WHERE ma.id = %s""",
+                (registro_id,),
+            )
+            aud = cur.fetchone()
+            entidade = "mensalidade_aluno"
         else:
             cur.execute("UPDATE cobranca_avulsa SET status = 'cancelado' WHERE id = %s", (registro_id,))
+            cur.execute("SELECT id_academia, valor FROM cobranca_avulsa WHERE id = %s", (registro_id,))
+            aud = cur.fetchone()
+            entidade = "cobranca_avulsa"
+        if aud:
+            try:
+                from utils.financeiro_core import auditar
+                auditar(cur, aud[0], entidade, registro_id, "cancelamento",
+                        valor_anterior=aud[1], status_novo="cancelado",
+                        motivo=(request.form.get("motivo") or "").strip()[:255] or None,
+                        usuario_id=getattr(current_user, "id", None))
+            except Exception:
+                current_app.logger.warning("Auditoria do cancelamento %s/%s não gravada", tipo, registro_id, exc_info=True)
         conn.commit()
-        flash("Cobrança cancelada.", "success")
+        flash("Cobrança cancelada." + (f" {aviso_familia}" if aviso_familia else ""), "success")
     except Exception as e:
         conn.rollback()
         flash("Ocorreu um erro. Tente novamente mais tarde.", "danger")
