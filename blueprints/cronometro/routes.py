@@ -447,11 +447,28 @@ def controle():
     cur = conn.cursor(dictionary=True)
     try:
         aid = _academia(cur)
+        codigo = remoto.normalizar_codigo(request.args.get("codigo")) or ""
+        # QR de uma TV que já é de uma academia sua (mesmo que não a aberta
+        # agora): volta direto para o controle dela, sem parear de novo.
+        if codigo and _tv_da_equipe(cur, codigo) and remoto.tv_ativa(remoto.sessao(cur, codigo)):
+            conn.commit()
+            return redirect(url_for("cronometro.controle_tv", codigo=codigo))
+        minhas = _minhas_tvs(cur)
         conn.commit()
     finally:
         conn.close()
-    return render_template("cronometro/controle_parear.html", academia_id=aid,
-                           codigo=remoto.normalizar_codigo(request.args.get("codigo")) or "")
+    return render_template("cronometro/controle_parear.html", academia_id=aid, codigo=codigo, minhas=minhas)
+
+
+def _minhas_tvs(cur):
+    """TVs ligadas agora a academias de que o usuário é da equipe: para voltar
+    ao controle com um toque (quem saiu da tela sem querer)."""
+    remoto.garantir_tabelas(cur)
+    cur.execute(f"""SELECT t.codigo, t.id_academia, t.visto_em, a.nome AS academia
+                    FROM cronometro_tv t LEFT JOIN academias a ON a.id = t.id_academia
+                    WHERE t.id_academia IS NOT NULL AND t.visto_em >= NOW() - INTERVAL {remoto.TV_ATIVA_SEG} SECOND
+                    ORDER BY t.visto_em DESC LIMIT 20""")
+    return [r for r in cur.fetchall() if _da_equipe(cur, r["id_academia"])]
 
 
 @bp_cronometro.route("/cronometro/controle/parear", methods=["POST"])
@@ -465,6 +482,11 @@ def controle_parear():
         if not codigo:
             flash("O código tem 6 letras e números, como aparece na TV.", "warning")
             return redirect(url_for("cronometro.controle", academia_id=aid))
+        # Já ligada a uma academia sua (inclusive outra que não a aberta
+        # agora): só volta ao controle, sem trocar a academia da TV.
+        if _tv_da_equipe(cur, codigo):
+            conn.commit()
+            return redirect(url_for("cronometro.controle_tv", codigo=codigo))
         ok, erro = remoto.parear(cur, codigo, aid, current_user.id)
         if not ok:
             flash(erro, "warning")

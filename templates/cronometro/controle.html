@@ -34,6 +34,7 @@
                   flex-wrap: wrap; }
   .ct-botoes { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: .6rem; margin-top: .9rem; }
   .ct-botoes--2 { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); margin-top: .6rem; }
+  .ct-b[hidden] { display: none; }
   .ct-botoes--2 .ct-b { flex-direction: column; gap: .15rem; font-size: 1.25rem; padding: .3rem 0; }
   .ct-botoes--2 .ct-b span { font-size: .72rem; }
   .ct-b { appearance: none; border: 1px solid var(--sh-line, #e5e7eb); border-radius: 14px; background: var(--sh-surface, #fff);
@@ -352,6 +353,7 @@
     $('ctFalta').textContent = e ? e.falta : '';
     $('ctProximo').textContent = e ? e.proximo : '';
     $('ctPlay').innerHTML = e && e.rodando ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
+    $('ctTela').hidden = !!(e && e.app);      // instalada como app: sempre em tela cheia
     $('ctTela').innerHTML = e && e.tela_cheia
       ? '<i class="bi bi-fullscreen-exit"></i><span>Sair da tela cheia</span>'
       : '<i class="bi bi-arrows-fullscreen"></i><span>Tela cheia</span>';

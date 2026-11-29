@@ -317,7 +317,7 @@ _ESCOLHA_ACADEMIA_PERMITIDOS = {
 # Tela do cronômetro na TV (/tv): pública e comandada pelo celular. Se a TV
 # estiver com alguém logado, nenhuma trava de cadastro pode tirá-la da tela.
 _CRONOMETRO_TV_PUBLICO = {"cronometro_tv.tela", "cronometro_tv.sessao", "cronometro_tv.sincronizar",
-                          "cronometro_tv.modelo"}
+                          "cronometro_tv.modelo", "cronometro_tv.manifest"}
 _CPF_BLOQUEIO_PERMITIDOS |= _CRONOMETRO_TV_PUBLICO
 _CADASTRO_ALUNO_PERMITIDOS |= _CRONOMETRO_TV_PUBLICO
 _ESCOLHA_ACADEMIA_PERMITIDOS |= _CRONOMETRO_TV_PUBLICO

@@ -171,7 +171,13 @@
   // comando vindo da rede não conta. Sair sempre funciona. Se a entrada for
   // recusada, a TV pede um OK no controle remoto e esse OK já entra.
   var pedirTelaCheia = false, aviso = document.getElementById('tvAviso');
-  function emTelaCheia() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  // Instalada como app (manifest com display "fullscreen"), a TV já está em
+  // tela cheia por conta própria: nada a pedir.
+  function comoApp() {
+    return !!(window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches ||
+                                    matchMedia('(display-mode: standalone)').matches));
+  }
+  function emTelaCheia() { return comoApp() || !!(document.fullscreenElement || document.webkitFullscreenElement); }
   function entrarTelaCheia() {
     var r = document.documentElement;
     try {
@@ -181,6 +187,7 @@
   }
   function mostrarAviso(sim) { pedirTelaCheia = sim; if (aviso) aviso.hidden = !sim; }
   function telaCheiaRemota() {
+    if (comoApp()) return;
     if (emTelaCheia()) {
       (document.exitFullscreen || document.webkitExitFullscreen).call(document);
       return;
@@ -230,7 +237,7 @@
 
   function estadoComTela() {
     var e = window.Cronometro.estado();
-    if (e) e.tela_cheia = emTelaCheia();
+    if (e) { e.tela_cheia = emTelaCheia(); e.app = comoApp(); }
     return e;
   }
 
@@ -263,6 +270,33 @@
   }
   document.addEventListener('keydown', gesto);
   document.addEventListener('pointerdown', gesto);
+
+  // ------------------------------------------------------------ instalar como app
+  var instalar = document.getElementById('tvInstalar'), dicaApp = document.getElementById('tvDicaApp'), pedidoInstalar = null;
+  if (comoApp()) { if (dicaApp) dicaApp.hidden = true; }
+  else if ('serviceWorker' in navigator) {
+    // O mesmo service worker do site (push): basta ele existir para o navegador oferecer a instalação.
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* sem SW: segue como página */ });
+  }
+  window.addEventListener('beforeinstallprompt', function (ev) {
+    ev.preventDefault();
+    pedidoInstalar = ev;
+    if (instalar) {
+      instalar.hidden = false;
+      // Na tela do código não há cartões: o OK do controle já cai no botão.
+      if (!el.parear.hidden) document.getElementById('tvInstalarBtn').focus();
+    }
+    if (dicaApp) dicaApp.hidden = true;
+  });
+  window.addEventListener('appinstalled', function () {
+    if (instalar) instalar.hidden = true;
+    if (dicaApp) dicaApp.hidden = true;
+  });
+  if (instalar) document.getElementById('tvInstalarBtn').addEventListener('click', function () {
+    if (!pedidoInstalar) return;
+    pedidoInstalar.prompt();
+    pedidoInstalar.userChoice.then(function () { pedidoInstalar = null; instalar.hidden = true; });
+  });
 
   abrir();
 })();

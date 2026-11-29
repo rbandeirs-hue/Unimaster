@@ -16,7 +16,28 @@
   .cp-codigo { flex: 1 1 220px; font-size: 1.8rem !important; font-weight: 800; letter-spacing: .25em; text-transform: uppercase;
                text-align: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; padding: .5rem !important; }
   .cp-form .sh__btn { font-size: 1rem; padding: .6rem 1.2rem; }
+  .cp-tv { display: flex; align-items: center; gap: .8rem; padding: .75rem .9rem; border: 1px solid var(--sh-line, #e6e4e0);
+           border-radius: 12px; color: inherit; text-decoration: none; background: var(--sh-surface, #fff); }
+  .cp-tv:hover, .cp-tv:focus-visible { border-color: var(--sh-red, #e4001b); }
+  .cp-tv > i { font-size: 1.4rem; color: var(--sh-red, #e4001b); }
+  .cp-tv span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .cp-tv small { color: var(--sh-ink-soft, #6b6862); }
+  .cp-tv .cp-tv__ir { flex: 0 0 auto; flex-direction: row; align-items: center; gap: .3rem; font-weight: 600; color: var(--sh-red, #e4001b); font-size: .88rem; }
 </style>
+{% if minhas %}
+<section class="lst-quadro cp-caixa" style="padding:1.1rem 1.2rem; margin-bottom:1rem">
+  <h2 class="lst-quadro__titulo" style="margin:0 0 .6rem; font-size:1rem; font-weight:700; text-transform:none; letter-spacing:0; color:inherit">TVs conectadas agora</h2>
+  <div style="display:grid; gap:.5rem">
+    {% for t in minhas %}
+    <a class="cp-tv" href="{{ url_for('cronometro.controle_tv', codigo=t.codigo) }}">
+      <i class="bi bi-tv" aria-hidden="true"></i>
+      <span><b>TV {{ t.codigo }}</b><small>{{ t.academia }}</small></span>
+      <span class="cp-tv__ir">Voltar ao controle <i class="bi bi-chevron-right"></i></span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 <section class="lst-quadro cp-caixa" style="padding:1.1rem 1.2rem">
   <ol class="cp-passos">
     <li>Na TV, abra o navegador em <code>{{ request.host }}/tv</code> — não precisa entrar com usuário.</li>

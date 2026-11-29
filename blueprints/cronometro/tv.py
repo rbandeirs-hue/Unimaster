@@ -6,6 +6,7 @@ recebe é só o treino e os comandos; quem manda é o celular logado, nas rotas
 segredo próprio (token), e só com ele lê os comandos do seu código.
 """
 import io
+import json
 
 from flask import Blueprint, jsonify, render_template, request, url_for
 
@@ -38,6 +39,26 @@ def _academia(cur, aid):
 def tela():
     return render_template("cronometro/tela.html", cfg=None, modo_tv=True,
                            academia_nome="", logo_url=None, voltar=None)
+
+
+@bp_cronometro_tv.route("/tv/manifest.webmanifest")
+def manifest():
+    """A /tv como aplicativo instalável. Instalado, abre sempre em tela cheia:
+    o navegador só deixa uma PÁGINA entrar em tela cheia com um gesto na
+    própria TV (comando vindo do celular não conta), um APP não precisa."""
+    from flask import current_app
+    dados = {
+        "name": "Cronômetro do tatame", "short_name": "Cronômetro",
+        "description": "Timer de treino na TV, comandado pelo celular.",
+        "id": "/tv", "start_url": "/tv", "scope": "/tv",
+        "display": "fullscreen", "display_override": ["fullscreen", "standalone"],
+        "orientation": "landscape", "background_color": "#0b0b0c", "theme_color": "#0b0b0c", "lang": "pt-BR",
+        "icons": [{"src": url_for("static", filename=f"img/cronometro/tv-{n}.png"), "sizes": f"{n}x{n}",
+                   "type": "image/png", "purpose": "any maskable"} for n in (192, 512)],
+    }
+    resp = current_app.response_class(json.dumps(dados, ensure_ascii=False), mimetype="application/manifest+json")
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
 
 
 @bp_cronometro_tv.route("/tv/sessao", methods=["POST"])

@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
 <title>{{ cfg.nome if cfg else 'TV' }} · Cronômetro</title>
+{% if modo_tv %}<link rel="manifest" href="{{ url_for('cronometro_tv.manifest') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/cronometro/tv-192.png') }}">{% endif %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
@@ -250,6 +252,13 @@
                display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 3vw; font-size: clamp(.8rem, 2.2vh, 1.3rem);
                color: rgba(255,255,255,.75); }
   .tv-teclas b { color: #fff; }
+  .tv-instalar { display: flex; align-items: center; justify-content: center; gap: 2vw; margin-top: 3vh; text-align: left;
+                 font-size: clamp(.85rem, 2.3vh, 1.4rem); color: rgba(255,255,255,.8); }
+  .tv-instalar[hidden], .tv-dica-app[hidden] { display: none; }
+  .tv-instalar__btn { appearance: none; border: 0; border-radius: 999px; background: var(--cr-cor); color: #fff; font: inherit;
+                      font-weight: 700; padding: 1.4vh 2.4vw; cursor: pointer; white-space: nowrap; }
+  .tv-instalar__btn:focus-visible, .tv-instalar__btn:focus { outline: 3px solid #fff; outline-offset: 3px; }
+  .tv-dica-app { margin-top: 3vh !important; font-size: clamp(.8rem, 2vh, 1.2rem) !important; color: rgba(255,255,255,.55) !important; }
   .tv-aviso { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; margin: 0; max-width: 90vw;
               padding: 3vh 4vw; border-radius: 20px; background: rgba(20,20,20,.94); border: 2px solid var(--cr-cor);
               font-size: clamp(1.1rem, 4vh, 2.6rem); text-align: center; box-shadow: 0 2vh 6vh rgba(0,0,0,.6); }
@@ -378,6 +387,12 @@
       <div class="tv-menu" id="tvMenu"></div>
     </div>
     <p class="tv-som" id="tvSom">Aperte <b>OK</b> no controle da TV (ou toque na tela) uma vez para ligar o som.</p>
+    <div class="tv-instalar" id="tvInstalar" hidden>
+      <button type="button" class="tv-instalar__btn" id="tvInstalarBtn">Instalar na TV</button>
+      <span>Instalado, o cronômetro abre sempre em <b>tela cheia</b>, sem precisar apertar OK.</span>
+    </div>
+    <p class="tv-dica-app" id="tvDicaApp">Para abrir sempre em tela cheia: no menu do navegador da TV, escolha
+      <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>
     <ul class="tv-teclas" aria-label="Controle remoto da TV">
       <li><b>OK</b> iniciar / pausar</li><li><b>← →</b> etapa anterior / próxima</li>
       <li><b>↑</b> +30 s</li><li><b>↓</b> música liga / desliga</li><li><b>Voltar</b> volta ao cardápio</li>
