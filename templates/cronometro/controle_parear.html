@@ -16,6 +16,10 @@
   .cp-codigo { flex: 1 1 220px; font-size: 1.8rem !important; font-weight: 800; letter-spacing: .25em; text-transform: uppercase;
                text-align: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; padding: .5rem !important; }
   .cp-form .sh__btn { font-size: 1rem; padding: .6rem 1.2rem; }
+  @media (max-width: 480px) {
+    .cp-form .sh__btn { flex: 1 1 100%; justify-content: center; }
+    .cp-tv .cp-tv__ir b { display: none; }
+  }
   .cp-tv { display: flex; align-items: center; gap: .8rem; padding: .75rem .9rem; border: 1px solid var(--sh-line, #e6e4e0);
            border-radius: 12px; color: inherit; text-decoration: none; background: var(--sh-surface, #fff); }
   .cp-tv:hover, .cp-tv:focus-visible { border-color: var(--sh-red, #e4001b); }
@@ -32,7 +36,7 @@
     <a class="cp-tv" href="{{ url_for('cronometro.controle_tv', codigo=t.codigo) }}">
       <i class="bi bi-tv" aria-hidden="true"></i>
       <span><b>TV {{ t.codigo }}</b><small>{{ t.academia }}</small></span>
-      <span class="cp-tv__ir">Voltar ao controle <i class="bi bi-chevron-right"></i></span>
+      <span class="cp-tv__ir"><b>Voltar ao controle</b> <i class="bi bi-chevron-right"></i></span>
     </a>
     {% endfor %}
   </div>

@@ -33,10 +33,13 @@
   .ct-tv__linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; opacity: .85; margin-top: .4rem;
                   flex-wrap: wrap; }
   .ct-botoes { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: .6rem; margin-top: .9rem; }
-  .ct-botoes--2 { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); margin-top: .6rem; }
+  /* Fileira de baixo sempre numa linha só, com 4 ou 5 botões (Tela cheia some no app da TV). */
+  .ct-botoes--2 { display: flex; gap: .4rem; margin-top: .6rem; }
+  .ct-botoes--2 .ct-b { flex: 1 1 0; min-width: 0; }
   .ct-b[hidden] { display: none; }
   .ct-botoes--2 .ct-b { flex-direction: column; gap: .15rem; font-size: 1.25rem; padding: .3rem 0; }
-  .ct-botoes--2 .ct-b span { font-size: .72rem; }
+  .ct-botoes--2 .ct-b span { font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  @media (max-width: 370px) { .ct-botoes--2 { gap: .3rem; } .ct-botoes--2 .ct-b span { font-size: .6rem; letter-spacing: -.01em; } }
   .ct-b { appearance: none; border: 1px solid var(--sh-line, #e5e7eb); border-radius: 14px; background: var(--sh-surface, #fff);
           color: var(--sh-ink, #111); min-height: 64px; font-size: 1.5rem; display: flex; align-items: center; justify-content: center;
           gap: .4rem; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
