@@ -1550,6 +1550,15 @@ def mensalidades():
         return _sem_academia()
     ano, mes = _mes_ref()
 
+    # Aposentada em 28/11/2026: zero uso em duas semanas, e a baixa duplicada
+    # da "Por aluno" fazia correções chegarem só numa das telas. Os links que
+    # ainda apontam para cá (painel, gerar cobranças) caem na "Por aluno" do
+    # mesmo mês. O resto desta função sai quando a remoção for confirmada.
+    destino = {"academia_id": academia_id, "mes": mes, "ano": ano}
+    if (request.args.get("situacao") or "").strip().lower() == "atrasado":
+        destino["status"] = "atrasado"
+    return redirect(url_for("financeiro.mensalidades_alunos", **destino))
+
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
