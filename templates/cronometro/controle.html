@@ -20,12 +20,15 @@
   .ct-status.is-on::before { background: #1a7f43; }
   .ct-status.is-off::before { background: #c2410c; }
   /* Espelho da TV: mesma cor de fase, para conferir de relance. */
-  .ct-tv { border-radius: 16px; padding: 1rem 1.1rem; color: #fff; background: #2a2a2e; text-align: center;
-           transition: background-color .3s; }
-  .ct-tv.is-preparacao { background: #6b3a06; } .ct-tv.is-trabalho { background: #0f5132; }
-  .ct-tv.is-descanso { background: #173a7a; } .ct-tv.is-final { background: #8f1d1d; } .ct-tv.is-fim { background: #0b0b0c; }
+  /* Espelho da TV, no visual do artboard: fundo escuro, rótulo na cor da fase,
+     vermelho cheio nos últimos segundos. */
+  .ct-tv { border-radius: 16px; padding: 1rem 1.1rem; color: #fff; background: #141414; text-align: center;
+           transition: background-color .3s; --rot: #b9b7b4; }
+  .ct-tv.is-preparacao { --rot: #fcd34d; } .ct-tv.is-trabalho { --rot: #ff4d5e; }
+  .ct-tv.is-descanso { --rot: #93c5fd; } .ct-tv.is-final { background: #a50014; --rot: #fff; }
+  .ct-tv__etapa { color: var(--rot); }
   .ct-tv__modelo { font-size: .85rem; opacity: .75; min-height: 1.2em; }
-  .ct-tv__etapa { font-size: 1.3rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; min-height: 1.6em; }
+  .ct-tv__etapa { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .3em; min-height: 1.6em; }
   .ct-tv__tempo { font-size: clamp(3.4rem, 18vw, 5.5rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
   .ct-tv__linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; opacity: .85; margin-top: .4rem;
                   flex-wrap: wrap; }
@@ -73,6 +76,10 @@
   .ct-luta-barra { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: .5rem; margin-top: .7rem; }
   .ct-luta-barra .ct-b { min-height: 60px; font-size: .9rem; font-weight: 700; }
   .ct-luta-barra .ct-b--play { font-size: 1.1rem; }
+  .sh__btn { border-radius: 999px; }
+  .sh__btn--forte { background: var(--sh-red, #e4001b); border-color: var(--sh-red, #e4001b); }
+  .sh__btn--forte:hover, .sh__btn--forte:focus-visible { background: #b80016; border-color: #b80016; }
+  .ct-b--play { background: var(--sh-red, #e4001b) !important; }
   .ct-musica { margin-top: .9rem; padding: .8rem .9rem; border: 1px solid var(--sh-line, #e5e7eb); border-radius: 14px;
                display: grid; gap: .6rem; }
   .ct-musica[hidden] { display: none; }

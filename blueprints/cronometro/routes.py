@@ -116,8 +116,8 @@ def index():
     em_edicao = next((m for m in modelos if m["id"] == editar), None)
     pl_edicao = next((m for m in playlists if m["id"] == editar), None)
     aba = request.args.get("aba") or ("playlists" if pl_edicao else "modelos")
-    blocos = [{"chave": k, "nome": v["nome"]} for k, v in crono.PRONTOS.items() if crono.chave_valida_bloco(k)]
-    blocos += [{"chave": f"m{m['id']}", "nome": m["config"]["nome"]} for m in modelos
+    blocos = [_bloco(k, v) for k, v in crono.PRONTOS.items() if crono.chave_valida_bloco(k)]
+    blocos += [_bloco(f"m{m['id']}", m["config"]) for m in modelos
                if m["config"].get("modo") not in ("luta", "progressivo")]
     return render_template(
         "cronometro/index.html", academia_id=aid, aba=aba,
@@ -127,6 +127,18 @@ def index():
         pref=pref, listas=listas, cores=crono.CORES, sons=crono.SONS, quando_musica=crono.QUANDO_MUSICA,
         fundo_url=_fundo_url(aid, pref), musica_max_mb=crono.MUSICA_MAX_MB,
     )
+
+
+def _curto(seg):
+    return f"{seg} s" if seg < 60 else (f"{seg // 60} min" if seg % 60 == 0 else crono.fmt_tempo(seg))
+
+
+def _bloco(chave, cfg):
+    """Linha do editor de playlist: '5× 4 min / 1 min', com a duração."""
+    partes = " / ".join(_curto(e["seg"]) for e in cfg.get("etapas") or [])
+    rep = cfg.get("repeticoes") or 1
+    return {"chave": chave, "nome": cfg["nome"], "resumo": f"{rep}× {partes}" if rep > 1 else partes,
+            "seg": crono.duracao_total(cfg) or 0}
 
 
 def _salvos(cur, aid):

@@ -21,12 +21,13 @@
   body.is-trabalho   { --glow: var(--cr-brilho); --rotulo: var(--cr-cor-claro); }
   body.is-descanso   { --glow: rgba(37,99,235,.42); --rotulo: #93c5fd; }
   body.is-final      { --glow: rgba(0,0,0,0); --rotulo: #fff; }
-  body.is-pausado    { --glow: rgba(255,255,255,.07); --rotulo: var(--suave); }
   body.is-fim        { --glow: var(--cr-brilho); --rotulo: var(--cr-cor-claro); }
   /* Últimos segundos: a tela inteira na cor da academia, dá para ver de longe. */
   .cr-final { position: fixed; inset: 0; background: var(--cr-cor); opacity: 0; transition: opacity .3s; }
   .cr-final::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.22); }
   body.is-final .cr-final { opacity: 1; }
+  /* Parado: mantém a cor da etapa que vem (como no artboard), só apaga um pouco o tempo. */
+  body.is-pausado .cr-tempo { opacity: .82; }
   body.is-final .cr-tempo { animation: cr-pulso 1s steps(1) infinite; }
   @keyframes cr-pulso { 50% { opacity: .6; } }
   @media (prefers-reduced-motion: reduce) { body.is-final .cr-tempo { animation: none; } .cr-final { transition: none; } }
@@ -61,7 +62,7 @@
                color: var(--rotulo); line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                padding-left: .38em; }
   .cr-rotulo #crRound:not(:empty)::after { content: " · "; }
-  .cr-tempo { font-size: min(32vw, 46vh); font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums;
+  .cr-tempo { font-size: min(28vw, 40vh); font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums;
               letter-spacing: -.03em; }
   .cr-proximo { font-size: clamp(1rem, 3.4vh, 2.3rem); color: var(--suave); min-height: 1.3em; }
   .cr-proximo b { color: var(--tinta); font-weight: 600; }
@@ -74,6 +75,8 @@
   .cr-segs i { display: block; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; min-width: 2px; }
   .cr-segs i.is-feito { background: var(--cor); }
   .cr-segs i b { display: block; height: 100%; width: 0; background: var(--cor); }
+  body.is-final .cr-segs i { background: rgba(255,255,255,.25); }
+  body.is-final .cr-segs i.is-feito, body.is-final .cr-segs i b { background: #fff; }
   .cr-linha { display: flex; justify-content: space-between; gap: 1rem; font-size: clamp(.8rem, 2.2vh, 1.4rem); color: rgba(255,255,255,.6); }
   .cr-linha span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cr-linha b { color: #fff; }
@@ -86,12 +89,14 @@
   .cr-btn { appearance: none; border: 0; border-radius: 99px; background: rgba(255,255,255,.14); color: #fff;
             width: var(--cr-btn); height: var(--cr-btn); font-size: calc(var(--cr-btn) * .4);
             flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; }
+  .cr-btn[hidden] { display: none; }
   .cr-btn:hover, .cr-btn:focus-visible { background: rgba(255,255,255,.28); outline: 2px solid #fff; outline-offset: 2px; }
   .cr-btn--play { background: #fff; color: #111; }
   .cr-btn--play:hover, .cr-btn--play:focus-visible { background: #e9e9e9; }
   .cr-dica { position: fixed; inset: auto 16px calc(max(3vh, 16px) + var(--cr-btn) + 4.5rem); text-align: center;
              font-size: clamp(.85rem, 2.2vh, 1.3rem); color: var(--suave); transition: opacity .3s; }
   .cr-dica.is-oculto { opacity: 0; }
+  body:not(.modo-luta) .cr-dica { display: none; }   /* a dica vai na linha da frase, sem cobrir a barra */
   /* ---------------------------------------------- placar de treino */
   .lt { display: none; }
   body.modo-luta .cr, body.modo-luta .cr-controles, body.modo-luta .cr-dica { display: none; }

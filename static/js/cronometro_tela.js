@@ -353,10 +353,11 @@
       texto(el.modelo, BLOCOS.length > 1 && e.bloco
         ? (C.nome || '') + ' · bloco ' + e.bloco + ' de ' + BLOCOS.length + ': ' + BLOCOS[e.bloco - 1]
         : (C.nome || ''));
-      texto(el.etapa, rodando || ms < e.seg * 1000 || idx > 0 ? e.nome : 'Pronto');
+      var naoComecou = !rodando && idx === 0 && ms >= e.seg * 1000;
+      texto(el.etapa, e.nome);
       texto(el.tempo, fmt(seg));
       texto(el.round, rotuloRound(e));
-      texto(el.frase, fraseDa(e));
+      texto(el.frase, naoComecou ? 'Aperte ▶ ou OK para começar' : fraseDa(e));
       var prox = SEQ[idx + 1];
       el.proximo.textContent = '';
       if (prox) {
@@ -379,9 +380,8 @@
       el.falta.appendChild(fb);
       desenharSegs(ms);
       var emFinal = e.tipo === 'trabalho' && seg <= FINAL_SEG && e.seg > FINAL_SEG;
-      if (!rodando) fase('is-pausado');
-      else if (emFinal) fase('is-final');
-      else fase('is-' + e.tipo);
+      fase(rodando && emFinal ? 'is-final' : 'is-' + e.tipo);
+      document.body.classList.toggle('is-pausado', !rodando);
       musica.situacao(e.tipo, rodando, rodando && emFinal);
     }
 
