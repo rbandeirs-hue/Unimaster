@@ -18,8 +18,11 @@
     codigo: document.getElementById('tvCodigo'), codigoPequeno: document.getElementById('tvCodigoPequeno'),
     qr: document.getElementById('tvQr'), endereco: document.getElementById('tvEndereco'),
     som: document.getElementById('tvSom'), status: document.getElementById('tvStatus'),
-    logo: document.getElementById('crLogo'), academia: document.getElementById('crAcademia')
+    logo: document.getElementById('crLogo'), academia: document.getElementById('crAcademia'),
+    menu: document.getElementById('tvMenu'), recentes: document.getElementById('tvRecentes'),
+    recentesTitulo: document.getElementById('tvRecentesTitulo')
   };
+  var CHAVE_REC = 'cronometro_tv_recentes';
 
   function ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { return {}; } }
   function guardar(s) {
@@ -44,8 +47,102 @@
     el.status.hidden = falhas < 2;
   }
 
+  // ------------------------------------------------------------ cardápio
+  // Os timers da academia em cartões; setas andam, OK inicia (como o
+  // cardápio do Sensei Timer). O celular continua podendo mandar o treino.
+  function lerRec() { try { return JSON.parse(localStorage.getItem(CHAVE_REC)) || []; } catch (e) { return []; } }
+  function cartao(c) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tv-cartao';
+    b.setAttribute('data-chave', c.chave);
+    [['tv-cartao__etq', c.categoria + ' · ' + c.tipo], ['tv-cartao__nome', c.nome],
+     ['tv-cartao__resumo', c.resumo], ['tv-cartao__iniciar', '▶  Iniciar']].forEach(function (p) {
+      var s = document.createElement('span');
+      s.className = p[0]; s.textContent = p[1];
+      b.appendChild(s);
+    });
+    return b;
+  }
+  function montarCardapio() {
+    var itens = (academia && academia.cardapio) || [];
+    el.menu.innerHTML = ''; el.recentes.innerHTML = '';
+    itens.forEach(function (c) { el.menu.appendChild(cartao(c)); });
+    var n = 0;
+    lerRec().forEach(function (ch) {
+      var c = itens.filter(function (x) { return x.chave === ch; })[0];
+      if (c && n < 4) { el.recentes.appendChild(cartao(c)); n++; }
+    });
+    el.recentesTitulo.hidden = !n;
+  }
+  function focarCardapio() {
+    if (el.esperando.hidden) return;
+    var atual = document.activeElement;
+    if (atual && atual.classList && atual.classList.contains('tv-cartao')) return;
+    var p = el.esperando.querySelector('.tv-cartao');
+    if (p) p.focus();
+  }
+  function escolher(b) {
+    if (!sess || b.classList.contains('is-carregando')) return;
+    var ch = b.getAttribute('data-chave');
+    b.classList.add('is-carregando');
+    post('/tv/modelo', { codigo: sess.codigo, token: sess.token, chave: ch }).then(function (d) {
+      ultimo = Math.max(ultimo, d.id || 0);   // não carregar de novo quando o comando voltar na sincronização
+      var rec = lerRec().filter(function (x) { return x !== ch; });
+      rec.unshift(ch);
+      try { localStorage.setItem(CHAVE_REC, JSON.stringify(rec.slice(0, 8))); } catch (e) { /* sem storage */ }
+      window.Cronometro.carregar(d.modelo);
+      montarCardapio();
+      atualizarCapa();
+    }).catch(function () {
+      el.status.hidden = false;
+    }).then(function () { b.classList.remove('is-carregando'); });
+  }
+  el.esperando.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.tv-cartao');
+    if (b) escolher(b);
+  });
+  // Setas: vai para o cartão mais próximo naquela direção (grade de qualquer largura).
+  function vizinho(origem, dx, dy) {
+    var r0 = origem.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2, melhor = null, nota = Infinity;
+    el.esperando.querySelectorAll('.tv-cartao').forEach(function (b) {
+      if (b === origem) return;
+      var r = b.getBoundingClientRect(), x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+      var ao = dx ? x * dx : y * dy, lado = dx ? Math.abs(y) : Math.abs(x);
+      if (ao <= 1) return;
+      var n = ao + lado * 3;
+      if (n < nota) { nota = n; melhor = b; }
+    });
+    return melhor;
+  }
+  document.addEventListener('keydown', function (ev) {
+    var k = ev.key;
+    var noMenu = !el.capa.hidden && !el.esperando.hidden;
+    if (noMenu) {
+      var dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+      if (!dir) return;
+      ev.preventDefault();
+      var at = document.activeElement;
+      if (!at || !at.classList.contains('tv-cartao')) { focarCardapio(); return; }
+      var v = vizinho(at, dir[0], dir[1]);
+      if (v) { v.focus(); v.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      return;
+    }
+    // "Voltar" do controle com o timer parado: volta ao cardápio.
+    if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') {
+      var e = window.Cronometro.estado();
+      if (academia && e && !e.rodando) {
+        ev.preventDefault();
+        window.Cronometro.descarregar();
+        atualizarCapa();
+        focarCardapio();
+      }
+    }
+  });
+
   function mostrarAcademia(a) {
     academia = a || null;
+    montarCardapio();
     el.academia.textContent = a ? a.nome : '';
     if (a && a.logo) { el.logo.src = a.logo; el.logo.hidden = false; } else { el.logo.hidden = true; }
     if (!a) window.Cronometro.descarregar();   // desconectada: volta para o código
@@ -56,8 +153,10 @@
     el.capa.hidden = !!(academia && temTreino);
     el.parear.hidden = !!academia;
     el.esperando.hidden = !academia || temTreino;
-    if (academia) el.titulo.textContent = 'Conectado — ' + academia.nome;
+    if (academia) el.titulo.textContent = 'Escolha o treino';
     el.som.hidden = window.Cronometro.somLiberado();
+    el.capa.classList.toggle('tv-capa--menu', !el.esperando.hidden);
+    if (!el.capa.hidden) setTimeout(focarCardapio, 0);
   }
 
   function agendar(ms) {

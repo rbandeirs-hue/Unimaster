@@ -124,9 +124,30 @@ def index():
         prontos=[{"chave": k, "config": v, "resumo": crono.resumo(v)} for k, v in crono.PRONTOS.items()],
         salvos=modelos, playlists=playlists, pl_edicao=pl_edicao, blocos=blocos,
         em_edicao=em_edicao, fmt_tempo=crono.fmt_tempo, alunos=alunos,
+        cartoes=_cardapio(cur=None, aid=aid, modelos=modelos, playlists=playlists),
+        categorias=[c for c in crono.CATEGORIAS] + (["Da academia"] if modelos else []) + (["Playlist"] if playlists else []),
         pref=pref, listas=listas, cores=crono.CORES, sons=crono.SONS, quando_musica=crono.QUANDO_MUSICA,
         fundo_url=_fundo_url(aid, pref), musica_max_mb=crono.MUSICA_MAX_MB,
     )
+
+
+def _cardapio(cur, aid, modelos=None, playlists=None):
+    """Todos os timers da academia como cartões (painel e cardápio da TV):
+    os prontos por categoria, depois os da academia e as playlists."""
+    if modelos is None:
+        modelos, playlists = _salvos(cur, aid)
+    out = [{"chave": k, "nome": v["nome"], "categoria": v.get("categoria") or "Livre", "tipo": crono.tipo_de(v),
+            "resumo": crono.resumo_curto(v), "pronto": True, "modo": v.get("modo") or "rounds", "config": v}
+           for k, v in sorted(crono.PRONTOS.items(),
+                              key=lambda kv: crono.CATEGORIAS.index(kv[1].get("categoria") or "Livre"))]
+    for m in modelos:
+        out.append({"chave": f"m{m['id']}", "id": m["id"], "nome": m["config"]["nome"], "categoria": "Da academia",
+                    "tipo": crono.tipo_de(m["config"]), "resumo": crono.resumo_curto(m["config"]),
+                    "modo": m["config"].get("modo") or "rounds"})
+    for m in playlists or []:
+        out.append({"chave": f"m{m['id']}", "id": m["id"], "nome": m["config"]["nome"], "categoria": "Playlist",
+                    "tipo": "Playlist", "resumo": m["resumo_curto"], "modo": "playlist"})
+    return out
 
 
 def _curto(seg):
@@ -147,7 +168,7 @@ def _salvos(cur, aid):
     for m in crono.listar(cur, aid):
         if m["config"].get("modo") == "playlist":
             exp = crono.expandir_playlist(cur, aid, m["config"])
-            playlists.append(dict(m, resumo=crono.resumo(exp)))
+            playlists.append(dict(m, resumo=crono.resumo(exp), resumo_curto=crono.resumo_curto(exp)))
         else:
             modelos.append(dict(m, resumo=crono.resumo(m["config"])))
     return modelos, playlists

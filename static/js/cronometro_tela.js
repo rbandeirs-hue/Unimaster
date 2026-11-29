@@ -554,6 +554,9 @@
   // Teclado e controle remoto da TV (setas, OK, play/pause).
   document.addEventListener('keydown', function (ev) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    // Cardápio da TV aberto: as setas andam entre os cartões (cronometro_tv.js).
+    var capa = document.getElementById('tvCapa');
+    if (capa && !capa.hidden) return;
     var emControle = ev.target.closest && ev.target.closest('button, a, input, select');
     var k = ev.key;
     var nome = null;

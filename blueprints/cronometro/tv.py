@@ -27,9 +27,11 @@ def _qr_svg(url):
 def _academia(cur, aid):
     if not aid:
         return None
-    from blueprints.cronometro.routes import _marca
+    from blueprints.cronometro.routes import _cardapio, _marca
     nome, logo = _marca(cur, aid)
-    return {"id": aid, "nome": nome, "logo": logo}
+    # Cardápio da TV: os timers da academia, escolhidos com as setas e o OK.
+    cardapio = [{k: v for k, v in c.items() if k != "config"} for c in _cardapio(cur, aid)]
+    return {"id": aid, "nome": nome, "logo": logo, "cardapio": cardapio}
 
 
 @bp_cronometro_tv.route("/tv")
@@ -59,6 +61,35 @@ def sessao():
     finally:
         conn.close()
     return jsonify(resp)
+
+
+@bp_cronometro_tv.route("/tv/modelo", methods=["POST"])
+def modelo():
+    """A TV escolheu um timer no próprio cardápio (controle remoto). Fica
+    registrado como um "carregar", para o celular ver e a TV voltar a ele
+    se recarregar."""
+    dados = request.get_json(silent=True) or {}
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        s = remoto.sessao_da_tv(cur, remoto.normalizar_codigo(dados.get("codigo")), dados.get("token"))
+        if not s:
+            return jsonify({"expirada": True}), 410
+        if not s["id_academia"]:
+            return jsonify({"erro": "Conecte a TV pelo celular primeiro."}), 403
+        from blueprints.cronometro.routes import _config_por_chave, _tema
+        chave = str(dados.get("chave") or "")
+        if chave == "rapido":
+            return jsonify({"erro": "Timer rápido só pelo celular."}), 400
+        cfg, erro = _config_por_chave(cur, s["id_academia"], chave, {})
+        if erro or not cfg:
+            return jsonify({"erro": erro or "Timer não encontrado."}), 404
+        cfg = dict(cfg, tema=_tema(cur, s["id_academia"], cfg.get("musica")))
+        cid = remoto.comandar(cur, s["codigo"], "carregar", cfg)
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({"modelo": cfg, "id": cid})
 
 
 @bp_cronometro_tv.route("/tv/sincronizar", methods=["POST"])

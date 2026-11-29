@@ -195,6 +195,28 @@
   .tv-qr svg { display: block; width: min(40vh, 34vw); height: auto; }
   .tv-som { margin-top: 5vh !important; font-size: clamp(.9rem, 2.4vh, 1.4rem) !important; }
   .tv-som[hidden] { display: none; }
+  /* Cardápio da TV: cartões grandes, o focado em vermelho (dá para ver de longe). */
+  .tv-capa.tv-capa--menu { align-items: flex-start; overflow-y: auto; }
+  .tv-esperando { text-align: left; }
+  .tv-menu__topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 1vh 2vw; }
+  .tv-menu__topo h1 { margin: 0; }
+  .tv-menu__topo p { margin: 0 !important; }
+  .tv-menu__titulo { font-size: clamp(.9rem, 2.6vh, 1.6rem); letter-spacing: .25em; text-transform: uppercase; color: rgba(255,255,255,.6);
+                     margin: 4vh 0 1.6vh; font-weight: 700; }
+  .tv-menu__titulo[hidden] { display: none; }
+  .tv-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 1.6vh 1.4vw; }
+  .tv-cartao { appearance: none; text-align: left; font: inherit; color: #fff; cursor: pointer; display: flex; flex-direction: column;
+               gap: .6vh; padding: 2.2vh 1.6vw; border-radius: 16px; background: #161618; border: 2px solid rgba(255,255,255,.08);
+               transition: transform .12s, border-color .12s, background .12s; }
+  .tv-cartao__etq { font-size: clamp(.7rem, 1.7vh, 1rem); letter-spacing: .18em; text-transform: uppercase; color: #ff4d5e; font-weight: 700; }
+  .tv-cartao__nome { font-size: clamp(1.1rem, 3.6vh, 2.2rem); font-weight: 800; line-height: 1.15; }
+  .tv-cartao__resumo { font-size: clamp(.8rem, 2vh, 1.2rem); color: rgba(255,255,255,.65); flex: 1; }
+  .tv-cartao__iniciar { margin-top: 1vh; display: flex; align-items: center; justify-content: center; gap: .5em; padding: 1.2vh;
+                        border-radius: 999px; background: rgba(255,255,255,.1); font-weight: 700; font-size: clamp(.85rem, 2.2vh, 1.3rem); }
+  .tv-cartao:hover, .tv-cartao:focus-visible, .tv-cartao:focus { outline: none; border-color: var(--cr-cor); background: #1f1012;
+                                                                transform: scale(1.02); }
+  .tv-cartao:focus .tv-cartao__iniciar, .tv-cartao:hover .tv-cartao__iniciar { background: var(--cr-cor); }
+  .tv-cartao.is-carregando { opacity: .6; }
   .tv-teclas { list-style: none; margin: 4vh 0 0; padding: 1.6vh 2vw; border-radius: 16px; background: rgba(255,255,255,.06);
                display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 3vw; font-size: clamp(.8rem, 2.2vh, 1.3rem);
                color: rgba(255,255,255,.75); }
@@ -305,14 +327,19 @@
       <div class="tv-qr" id="tvQr"></div>
     </div>
     <div class="tv-esperando" id="tvEsperando" hidden>
-      <h1 id="tvEsperandoTitulo">Conectado</h1>
-      <p>Escolha o treino no celular.</p>
-      <p class="tv-suave">Código desta TV: <b id="tvCodigoPequeno"></b></p>
+      <div class="tv-menu__topo">
+        <h1 id="tvEsperandoTitulo">Escolha o treino</h1>
+        <p class="tv-suave">Setas para escolher · <b>OK</b> para iniciar · ou mande pelo celular (TV <b id="tvCodigoPequeno"></b>)</p>
+      </div>
+      <h2 class="tv-menu__titulo" id="tvRecentesTitulo" hidden>Timers recentes</h2>
+      <div class="tv-menu" id="tvRecentes"></div>
+      <h2 class="tv-menu__titulo">Todos os timers</h2>
+      <div class="tv-menu" id="tvMenu"></div>
     </div>
     <p class="tv-som" id="tvSom">Aperte <b>OK</b> no controle da TV (ou toque na tela) uma vez para ligar o som.</p>
     <ul class="tv-teclas" aria-label="Controle remoto da TV">
       <li><b>OK</b> iniciar / pausar</li><li><b>← →</b> etapa anterior / próxima</li>
-      <li><b>↑</b> +30 s</li><li><b>↓</b> música liga / desliga</li><li><b>Voltar</b> sair</li>
+      <li><b>↑</b> +30 s</li><li><b>↓</b> música liga / desliga</li><li><b>Voltar</b> volta ao cardápio</li>
     </ul>
   </div>
 </section>

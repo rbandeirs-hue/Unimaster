@@ -44,6 +44,32 @@
   .sh__btn--forte:hover, .sh__btn--forte:focus-visible { background: #b80016; border-color: #b80016; }
   .lst-quadro__titulo { font-size: 1rem; font-weight: 700; color: var(--sh-ink, #1c1c1c); text-transform: none; letter-spacing: 0; }
   .cr-secao > h2 { font-size: 1rem; }
+  /* Cartões de timer (como o cardápio do Sensei Timer, no visual do Unimaster). */
+  .cr-secao__topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: .75rem; }
+  .cr-secao__titulo { font-size: 1.05rem; font-weight: 800; margin: 0 0 .6rem; letter-spacing: .01em; }
+  .cr-secao__topo .cr-secao__titulo { margin: 0; }
+  .cr-filtros { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .cr-filtro { appearance: none; border: 1px solid var(--sh-line, #e6e4e0); background: var(--sh-surface, #fff); color: var(--sh-ink, #1c1c1c);
+               border-radius: 999px; padding: .35rem .85rem; font: inherit; font-size: .82rem; cursor: pointer; }
+  .cr-filtro[aria-pressed="true"] { background: var(--sh-ink, #1c1c1c); border-color: var(--sh-ink, #1c1c1c); color: #fff; }
+  .cr-timers { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .85rem; }
+  .cr-timer { position: relative; display: flex; flex-direction: column; gap: .3rem; padding: 1rem 1.05rem; min-width: 0;
+              border: 1px solid var(--sh-line, #e6e4e0); border-radius: 14px; background: var(--sh-surface, #fff);
+              transition: border-color .15s, box-shadow .15s; }
+  .cr-timer:hover, .cr-timer:focus-within { border-color: var(--sh-red, #e4001b); box-shadow: 0 6px 18px rgba(228,0,27,.08); }
+  .cr-timer[hidden] { display: none; }
+  .cr-timer__etq { font-size: .68rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #b80016; }
+  .cr-timer__nome { font-size: 1.2rem; font-weight: 800; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+  .cr-timer__resumo { font-size: .86rem; color: var(--sh-ink-soft, #6b6862); flex: 1; }
+  .cr-timer__acoes { display: flex; gap: .45rem; margin-top: .55rem; align-items: stretch; }
+  .cr-timer__acoes form { display: contents; }
+  .cr-timer__iniciar { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px;
+                       border-radius: 999px; background: var(--sh-red, #e4001b); color: #fff; font-weight: 700; text-decoration: none; }
+  .cr-timer__iniciar:hover, .cr-timer__iniciar:focus-visible { background: #b80016; color: #fff; }
+  .cr-timer__icone { appearance: none; width: 44px; min-height: 44px; flex: 0 0 auto; display: inline-flex; align-items: center;
+                     justify-content: center; border: 1px solid var(--sh-line, #e6e4e0); border-radius: 999px; background: var(--sh-surface, #fff);
+                     color: var(--sh-ink, #1c1c1c); font-size: 1.05rem; cursor: pointer; text-decoration: none; }
+  .cr-timer__icone:hover, .cr-timer__icone:focus-visible { border-color: var(--sh-ink, #1c1c1c); color: var(--sh-ink, #1c1c1c); }
   .cr-abas { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--sh-line, #e6e4e0); margin-bottom: 1.1rem; }
   .cr-aba { appearance: none; border: 0; background: none; font: inherit; color: var(--sh-ink-soft, #6b6862);
             padding: .6rem 1rem; border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; }
@@ -118,27 +144,52 @@
 </div>
 
 <div class="cr-painel" role="tabpanel" id="crPainel_modelos" aria-labelledby="crAba_modelos"{% if aba != 'modelos' %} hidden{% endif %}>
-<section class="cr-secao">
-  <h2>Modelos prontos</h2>
-  <div class="cr-grade">
-    {% for p in prontos %}
-    <article class="cr-card">
-      <div class="cr-card__nome">{{ p.config.nome }}</div>
-      <div class="cr-card__resumo">{{ p.resumo }}</div>
-      <div class="cr-card__acoes">
-        <a class="sh__btn sh__btn--forte" target="_blank" rel="noopener"
-           href="{{ url_for('cronometro.tela', chave=p.chave, academia_id=academia_id) }}"><i class="bi bi-play-fill"></i> Abrir</a>
-        {% if p.config.modo not in ('progressivo', 'luta') %}
-        <button type="button" class="sh__btn js-cr-base" data-config='{{ p.config|tojson|forceescape }}'
-                title="Copiar para o editor e ajustar tempos ou rounds">Ajustar</button>
-        {% endif %}
-      </div>
-    </article>
-    {% endfor %}
+{% macro cartao_timer(c) %}
+{% set url = url_for('cronometro.tela', chave=c.chave, academia_id=academia_id) %}
+<article class="cr-timer" data-cat="{{ c.categoria }}" data-chave="{{ c.chave }}">
+  <div class="cr-timer__etq">{{ c.categoria }} · {{ c.tipo }}</div>
+  <h3 class="cr-timer__nome">{{ c.nome }}</h3>
+  <div class="cr-timer__resumo">{{ c.resumo }}</div>
+  <div class="cr-timer__acoes">
+    <a class="cr-timer__iniciar js-cr-iniciar" target="_blank" rel="noopener" href="{{ url }}"><i class="bi bi-play-fill" aria-hidden="true"></i> Iniciar</a>
+    {% if c.pronto and c.modo == 'luta' %}
+    <a class="cr-timer__icone" href="#luta" title="Escolher tempo e nomes" aria-label="Ajustar {{ c.nome }}"><i class="bi bi-gear"></i></a>
+    {% elif c.pronto and c.modo != 'progressivo' %}
+    <button type="button" class="cr-timer__icone js-cr-base" data-config='{{ c.config|tojson|forceescape }}'
+            title="Copiar para o editor e ajustar tempos ou rounds" aria-label="Ajustar {{ c.nome }}"><i class="bi bi-gear"></i></button>
+    {% elif not c.pronto %}
+    <a class="cr-timer__icone" title="Editar" aria-label="Editar {{ c.nome }}"
+       href="{{ url_for('cronometro.index', academia_id=academia_id, editar=c.id, aba='playlists' if c.modo == 'playlist' else None) }}{{ '#playlist' if c.modo == 'playlist' else '#editor' }}"><i class="bi bi-gear"></i></a>
+    <form method="POST" action="{{ url_for('cronometro.excluir', modelo_id=c.id) }}" data-confirmar="Excluir &quot;{{ c.nome }}&quot;?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="academia_id" value="{{ academia_id }}">
+      <button type="submit" class="cr-timer__icone" title="Excluir" aria-label="Excluir {{ c.nome }}"><i class="bi bi-trash"></i></button>
+    </form>
+    {% endif %}
   </div>
+</article>
+{% endmacro %}
+
+<section class="cr-secao" id="crRecentes" hidden>
+  <h2 class="cr-secao__titulo">Timers recentes</h2>
+  <div class="cr-timers" id="crRecentesGrade"></div>
 </section>
 
-<section class="lst-quadro cr-secao" style="padding:1rem 1.1rem">
+<section class="cr-secao">
+  <div class="cr-secao__topo">
+    <h2 class="cr-secao__titulo">Timers</h2>
+    <div class="cr-filtros" role="group" aria-label="Filtrar por categoria">
+      <button type="button" class="cr-filtro" data-cat="" aria-pressed="true">Todos</button>
+      {% for cat in categorias %}<button type="button" class="cr-filtro" data-cat="{{ cat }}" aria-pressed="false">{{ cat }}</button>{% endfor %}
+    </div>
+  </div>
+  <div class="cr-timers" id="crTimers">
+    {% for c in cartoes %}{{ cartao_timer(c) }}{% endfor %}
+  </div>
+  {% if not salvos %}<p class="cr-nota" style="margin:.6rem 0 0">Engrenagem num modelo pronto copia para o editor lá embaixo, para você ajustar e salvar como da academia.</p>{% endif %}
+</section>
+
+<section class="lst-quadro cr-secao" id="luta" style="padding:1rem 1.1rem">
   <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">Luta com placar</h2>
   <form class="cr-rapido" method="GET" target="_blank" action="{{ url_for('cronometro.tela', chave='luta') }}">
     <input type="hidden" name="academia_id" value="{{ academia_id }}">
@@ -168,33 +219,6 @@
     <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-play-fill"></i> Abrir</button>
   </form>
   <p class="cr-nota" style="margin:.5rem 0 0">Tempo em minutos e segundos (4:00) ou só segundos (90).</p>
-</section>
-
-<section class="cr-secao">
-  <h2>Modelos da academia</h2>
-  {% if salvos %}
-  <div class="cr-grade">
-    {% for m in salvos %}
-    <article class="cr-card">
-      <div class="cr-card__nome">{{ m.config.nome }}</div>
-      <div class="cr-card__resumo">{{ m.resumo }}</div>
-      <div class="cr-card__acoes">
-        <a class="sh__btn sh__btn--forte" target="_blank" rel="noopener"
-           href="{{ url_for('cronometro.tela', chave='m' ~ m.id, academia_id=academia_id) }}"><i class="bi bi-play-fill"></i> Abrir</a>
-        <a class="sh__btn" href="{{ url_for('cronometro.index', academia_id=academia_id, editar=m.id) }}#editor">Editar</a>
-        <form method="POST" action="{{ url_for('cronometro.excluir', modelo_id=m.id) }}"
-              data-confirmar="Excluir o modelo &quot;{{ m.config.nome }}&quot;?">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="academia_id" value="{{ academia_id }}">
-          <button type="submit" class="sh__btn" title="Excluir" aria-label="Excluir {{ m.config.nome }}"><i class="bi bi-trash"></i></button>
-        </form>
-      </div>
-    </article>
-    {% endfor %}
-  </div>
-  {% else %}
-  <p class="lst-vazio">Nenhum modelo salvo ainda. Monte o seu abaixo, ou use "Ajustar" num modelo pronto.</p>
-  {% endif %}
 </section>
 
 {% set ed = em_edicao.config if em_edicao else None %}
@@ -477,6 +501,42 @@
   }
   abas.forEach(function (b) { b.addEventListener('click', function () { abrirAba(b.getAttribute('data-aba')); }); });
 
+  // Filtro por categoria.
+  var filtros = document.querySelectorAll('.cr-filtro');
+  filtros.forEach(function (f) {
+    f.addEventListener('click', function () {
+      var cat = f.getAttribute('data-cat');
+      filtros.forEach(function (x) { x.setAttribute('aria-pressed', x === f ? 'true' : 'false'); });
+      document.querySelectorAll('#crTimers .cr-timer').forEach(function (c) {
+        c.hidden = !!cat && c.getAttribute('data-cat') !== cat;
+      });
+    });
+  });
+
+  // Recentes: os 4 últimos abertos neste aparelho (só guarda a chave).
+  var CHAVE_REC = 'cronometro_recentes_{{ academia_id }}';
+  function lerRec() { try { return JSON.parse(localStorage.getItem(CHAVE_REC)) || []; } catch (e) { return []; } }
+  function mostrarRec() {
+    var grade = document.getElementById('crRecentesGrade'), n = 0;
+    grade.innerHTML = '';
+    lerRec().forEach(function (ch) {
+      var orig = document.querySelector('#crTimers .cr-timer[data-chave="' + ch + '"]');
+      if (!orig || n >= 4) return;
+      grade.appendChild(orig.cloneNode(true)); n++;
+    });
+    document.getElementById('crRecentes').hidden = !n;
+  }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('.js-cr-iniciar');
+    if (!a) return;
+    var ch = a.closest('.cr-timer').getAttribute('data-chave');
+    var rec = lerRec().filter(function (x) { return x !== ch; });
+    rec.unshift(ch);
+    try { localStorage.setItem(CHAVE_REC, JSON.stringify(rec.slice(0, 8))); } catch (e) { /* sem storage */ }
+    setTimeout(mostrarRec, 100);
+  });
+  mostrarRec();
+
   // Blocos da playlist: incluir, remover e mudar de ordem; o total acompanha.
   var bl = document.getElementById('crBlocos');
   function fmt(seg) {
@@ -558,8 +618,11 @@
     if (b && lista.children.length > 1) b.closest('.cr-etapa').remove();
   });
   // "Ajustar" num modelo pronto: copia para o editor como um modelo novo.
-  document.querySelectorAll('.js-cr-base').forEach(function (b) {
-    b.addEventListener('click', function () {
+  // Delegado: vale também para as cópias em "Recentes".
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.js-cr-base');
+    if (!b) return;
+    (function () {
       var c = JSON.parse(b.getAttribute('data-config'));
       var f = document.querySelector('.cr-editor');
       var id = f.querySelector('[name=modelo_id]'); if (id) id.remove();
@@ -570,7 +633,7 @@
       c.etapas.forEach(nova);
       document.getElementById('editor').scrollIntoView({ behavior: 'smooth' });
       f.querySelector('[name=nome]').focus({ preventScroll: true });
-    });
+    })();
   });
 })();
 </script>

@@ -28,31 +28,37 @@ REPETICOES_MAX = 50
 ETAPAS_MAX = 20
 TIPOS = ("trabalho", "descanso")
 
+def _rounds(nome, cat, desc, rep, trabalho, seg, descanso=None, seg_desc=0, prep=10):
+    etapas = [{"nome": trabalho, "seg": seg, "tipo": "trabalho"}]
+    if descanso:
+        etapas.append({"nome": descanso, "seg": seg_desc, "tipo": "descanso"})
+    return {"nome": nome, "categoria": cat, "descricao": desc, "preparacao": prep, "repeticoes": rep, "etapas": etapas}
+
+
+# Categorias, na ordem em que aparecem nos filtros do painel e no cardápio da TV.
+CATEGORIAS = ("Judô", "Condicionamento", "Aula", "Competição", "Livre")
+
 PRONTOS = {
-    "randori": {
-        "nome": "Randori", "descricao": "5 rounds de 4 min, com 1 min de descanso",
-        "preparacao": 10, "repeticoes": 5,
-        "etapas": [{"nome": "Randori", "seg": 240, "tipo": "trabalho"},
-                   {"nome": "Descanso", "seg": 60, "tipo": "descanso"}],
-    },
-    "uchikomi": {
-        "nome": "Uchikomi (Tabata)", "descricao": "8 séries de 20 s de esforço e 10 s de pausa",
-        "preparacao": 10, "repeticoes": 8,
-        "etapas": [{"nome": "Uchikomi", "seg": 20, "tipo": "trabalho"},
-                   {"nome": "Pausa", "seg": 10, "tipo": "descanso"}],
-    },
-    "openmat": {
-        "nome": "Open Mat", "descricao": "6 rounds de 5 min, com 30 s para trocar de parceiro",
-        "preparacao": 10, "repeticoes": 6,
-        "etapas": [{"nome": "Open Mat", "seg": 300, "tipo": "trabalho"},
-                   {"nome": "Troca de parceiro", "seg": 30, "tipo": "descanso"}],
-    },
-    "luta": {
-        "nome": "Luta com placar", "modo": "luta", "seg": 240, "golden": True,
-        "branco": "Branco", "azul": "Azul",
-    },
+    # ---- judô
+    "randori": _rounds("Randori", "Judô", "5 rounds de 4 min, com 1 min de descanso",
+                       5, "Randori", 240, "Descanso", 60),
+    "randori_kids": _rounds("Randori infantil", "Judô", "4 rounds de 2 min, com 1 min de descanso",
+                            4, "Randori", 120, "Descanso", 60),
+    "uchikomi": _rounds("Uchikomi (Tabata)", "Judô", "8 séries de 20 s de esforço e 10 s de pausa",
+                        8, "Uchikomi", 20, "Pausa", 10),
+    "nagekomi": _rounds("Nage-komi", "Judô", "6 séries de 1 min, com 30 s para trocar quem cai",
+                        6, "Nage-komi", 60, "Troca", 30),
+    "newaza": _rounds("Ne-waza", "Judô", "5 rounds de 2 min no chão, com 30 s de descanso",
+                      5, "Ne-waza", 120, "Descanso", 30),
+    # ---- condicionamento
+    "tabata": _rounds("Tabata clássico", "Condicionamento", "8 × 20 s forte / 10 s parado",
+                      8, "Esforço", 20, "Pausa", 10),
+    "hiit": _rounds("HIIT 30/30", "Condicionamento", "10 × 30 s forte / 30 s leve",
+                    10, "Forte", 30, "Leve", 30),
+    "emom": _rounds("EMOM 10 min", "Condicionamento", "Um exercício no começo de cada minuto, 10 minutos",
+                    10, "Minuto", 60, prep=10),
     "circuito": {
-        "nome": "Circuito", "descricao": "3 voltas: uchikomi, nage-komi e ne-waza",
+        "nome": "Circuito", "categoria": "Condicionamento", "descricao": "3 voltas: uchikomi, nage-komi e ne-waza",
         "preparacao": 10, "repeticoes": 3,
         "etapas": [{"nome": "Uchikomi", "seg": 45, "tipo": "trabalho"},
                    {"nome": "Troca", "seg": 15, "tipo": "descanso"},
@@ -61,8 +67,36 @@ PRONTOS = {
                    {"nome": "Ne-waza", "seg": 45, "tipo": "trabalho"},
                    {"nome": "Descanso", "seg": 60, "tipo": "descanso"}],
     },
+    # ---- aula
+    "aquecimento": {
+        "nome": "Aquecimento", "categoria": "Aula", "descricao": "Corrida, mobilidade e ukemi, 8 min",
+        "preparacao": 10, "repeticoes": 1,
+        "etapas": [{"nome": "Corrida", "seg": 180, "tipo": "trabalho"},
+                   {"nome": "Mobilidade", "seg": 120, "tipo": "trabalho"},
+                   {"nome": "Ukemi", "seg": 180, "tipo": "trabalho"}],
+    },
+    "openmat": _rounds("Open Mat", "Aula", "6 rounds de 5 min, com 30 s para trocar de parceiro",
+                       6, "Open Mat", 300, "Troca de parceiro", 30),
+    "alongamento": {
+        "nome": "Alongamento", "categoria": "Aula", "descricao": "6 posições de 40 s, com 10 s para trocar",
+        "preparacao": 5, "repeticoes": 6,
+        "etapas": [{"nome": "Alongar", "seg": 40, "tipo": "trabalho"},
+                   {"nome": "Trocar posição", "seg": 10, "tipo": "descanso"}],
+    },
+    # ---- competição
+    "luta": {
+        "nome": "Luta com placar", "categoria": "Competição", "modo": "luta", "seg": 240, "golden": True,
+        "branco": "Branco", "azul": "Azul",
+    },
+    "luta_kids": {
+        "nome": "Luta infantil com placar", "categoria": "Competição", "modo": "luta", "seg": 120, "golden": True,
+        "branco": "Branco", "azul": "Azul",
+    },
+    "shiai": _rounds("Shiai simulado", "Competição", "3 lutas de 4 min, com 2 min entre elas",
+                     3, "Luta", 240, "Intervalo", 120),
+    # ---- livre
     "livre": {
-        "nome": "Cronômetro livre", "descricao": "Conta para cima, sem limite",
+        "nome": "Cronômetro livre", "categoria": "Livre", "descricao": "Conta para cima, sem limite",
         "modo": "progressivo", "preparacao": 0, "repeticoes": 1, "etapas": [],
     },
 }
@@ -213,6 +247,50 @@ def resumo(cfg):
     partes = " + ".join(f"{e['nome']} {fmt_tempo(e['seg'])}" for e in cfg["etapas"])
     rep = cfg.get("repeticoes") or 1
     return (f"{rep}× ({partes})" if rep > 1 else partes) + f" · {fmt_tempo(duracao_total(cfg))} no total"
+
+
+def _curto(seg):
+    return f"{seg} s" if seg < 60 else (f"{seg // 60} min" if seg % 60 == 0 else fmt_tempo(seg))
+
+
+def tipo_de(cfg):
+    """Etiqueta do cartão: 'Rounds', 'Tabata', 'Circuito', 'Placar'…"""
+    modo = cfg.get("modo")
+    if modo == "luta":
+        return "Placar"
+    if modo == "progressivo":
+        return "Progressivo"
+    if modo == "playlist":
+        return "Playlist"
+    etapas = cfg.get("etapas") or []
+    trab = [e for e in etapas if e["tipo"] == "trabalho"]
+    if len(trab) > 1:
+        return "Circuito" if int(cfg.get("repeticoes") or 1) > 1 else "Sequência"
+    if trab and trab[0]["seg"] <= 30 and int(cfg.get("repeticoes") or 1) >= 6:
+        return "Intervalado"
+    return "Rounds"
+
+
+def resumo_curto(cfg):
+    """Uma linha para o cartão: '5 rounds · 4 min / 1 min · 24 min'."""
+    modo = cfg.get("modo")
+    if modo == "luta":
+        return f"Luta de {_curto(cfg.get('seg') or 240)} · waza-ari, ippon, shido"
+    if modo == "progressivo":
+        return "Conta para cima, sem limite"
+    total = duracao_total(cfg)
+    fim = f" · {_curto(total) if total and total % 60 == 0 else fmt_tempo(total or 0)} no total"
+    if modo == "playlist":
+        n = len(cfg.get("blocos_nomes") or cfg.get("blocos") or [])
+        return f"{n} bloco{'s' if n != 1 else ''}" + (fim if total else "")
+    etapas = cfg.get("etapas") or []
+    rep = int(cfg.get("repeticoes") or 1)
+    trab = [e for e in etapas if e["tipo"] == "trabalho"]
+    if len(trab) > 1:
+        cab = f"{rep} voltas · {len(trab)} estações" if rep > 1 else f"{len(trab)} etapas"
+    else:
+        cab = (f"{rep} rounds · " if rep > 1 else "") + " / ".join(_curto(e["seg"]) for e in etapas)
+    return cab + fim
 
 
 def rapido(seg, repeticoes=1, descanso=0):
