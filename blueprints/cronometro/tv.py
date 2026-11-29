@@ -1,0 +1,81 @@
+"""Cronômetro na TV, comandado pelo celular (utils/cronometro_remoto.py).
+
+Público de propósito: a TV do tatame não deve precisar de login. O que a TV
+recebe é só o treino e os comandos; quem manda é o celular logado, nas rotas
+/cronometro/controle (blueprints/cronometro/routes.py). Cada TV guarda um
+segredo próprio (token), e só com ele lê os comandos do seu código.
+"""
+import io
+
+from flask import Blueprint, jsonify, render_template, request, url_for
+
+from config import get_db_connection
+from utils import cronometro_remoto as remoto
+
+bp_cronometro_tv = Blueprint("cronometro_tv", __name__)
+
+
+def _qr_svg(url):
+    import qrcode
+    import qrcode.image.svg
+    img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=2)
+    buf = io.BytesIO()
+    img.save(buf)
+    return buf.getvalue().decode()
+
+
+def _academia(cur, aid):
+    if not aid:
+        return None
+    from blueprints.cronometro.routes import _marca
+    nome, logo = _marca(cur, aid)
+    return {"id": aid, "nome": nome, "logo": logo}
+
+
+@bp_cronometro_tv.route("/tv")
+def tela():
+    return render_template("cronometro/tela.html", cfg=None, modo_tv=True,
+                           academia_nome="", logo_url=None, voltar=None)
+
+
+@bp_cronometro_tv.route("/tv/sessao", methods=["POST"])
+def sessao():
+    dados = request.get_json(silent=True) or {}
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        s = remoto.abrir_tv(cur, remoto.normalizar_codigo(dados.get("codigo")), dados.get("token"))
+        # Atrás do nginx o pedido chega em http; o QR tem de apontar para https.
+        esquema = request.headers.get("X-Forwarded-Proto", request.scheme)
+        url = url_for("cronometro.controle", codigo=s["codigo"], _external=True, _scheme=esquema)
+        resp = {
+            "codigo": s["codigo"], "token": s["token"], "url": url, "qr": _qr_svg(url),
+            "endereco": url_for("cronometro.controle", _external=True).split("://", 1)[-1],
+            "academia": _academia(cur, s["id_academia"]),
+            "modelo": remoto.ultimo_modelo(cur, s["codigo"]) if s["id_academia"] else None,
+            "ultimo_id": remoto.ultimo_id(cur, s["codigo"]),
+        }
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify(resp)
+
+
+@bp_cronometro_tv.route("/tv/sincronizar", methods=["POST"])
+def sincronizar():
+    dados = request.get_json(silent=True) or {}
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        s = remoto.sessao_da_tv(cur, remoto.normalizar_codigo(dados.get("codigo")), dados.get("token"))
+        if not s:
+            return jsonify({"expirada": True}), 410
+        comandos = remoto.sincronizar(cur, s, dados.get("depois"), dados.get("estado"))
+        resp = {"comandos": comandos, "academia_id": s["id_academia"]}
+        # Nome e logo só quando a academia muda (pareou, trocou, desconectou).
+        if s["id_academia"] != dados.get("academia_id"):
+            resp["academia"] = _academia(cur, s["id_academia"])
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify(resp)

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
-<title>{{ cfg.nome }} · Cronômetro</title>
+<title>{{ cfg.nome if cfg else 'TV' }} · Cronômetro</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
 <style>
   :root { --fundo: #0b0b0c; --tinta: #fff; --suave: rgba(255,255,255,.72); }
@@ -63,6 +63,27 @@
   .cr-dica { position: fixed; inset: auto 16px calc(max(3vh, 16px) + var(--cr-btn) + 4.5rem); text-align: center;
              font-size: clamp(.85rem, 2.2vh, 1.3rem); color: var(--suave); transition: opacity .3s; }
   .cr-dica.is-oculto { opacity: 0; }
+  /* TV comandada pelo celular */
+  .tv-capa { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+             background: #0b0b0c; padding: 4vh 5vw; }
+  .tv-capa[hidden] { display: none; }
+  .tv-capa__caixa { width: min(1400px, 100%); text-align: center; }
+  .tv-parear { display: flex; align-items: center; justify-content: center; gap: 6vw; text-align: left; }
+  .tv-parear[hidden], .tv-esperando[hidden] { display: none; }
+  .tv-capa h1 { font-size: clamp(1.6rem, 6vh, 4rem); margin: 0 0 2vh; font-weight: 800; }
+  .tv-capa p { font-size: clamp(1rem, 3vh, 2rem); margin: 0 0 2vh; color: var(--suave); }
+  .tv-capa p b { color: #fff; }
+  .tv-codigo { font-size: clamp(3rem, 17vh, 11rem); font-weight: 800; letter-spacing: .12em; line-height: 1;
+               font-variant-numeric: tabular-nums; margin: 1vh 0 3vh; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .tv-suave { font-size: clamp(.9rem, 2.4vh, 1.5rem) !important; }
+  .tv-qr { background: #fff; border-radius: 16px; padding: 1.5vh; flex: 0 0 auto; }
+  .tv-qr svg { display: block; width: min(40vh, 34vw); height: auto; }
+  .tv-som { margin-top: 5vh !important; font-size: clamp(.9rem, 2.4vh, 1.4rem) !important; }
+  .tv-som[hidden] { display: none; }
+  .tv-status { position: fixed; top: 0; left: 0; right: 0; z-index: 6; margin: 0; padding: .5rem 1rem; text-align: center;
+               background: #8f1d1d; color: #fff; font-size: clamp(.85rem, 2vh, 1.2rem); }
+  .tv-status[hidden] { display: none; }
+  @media (max-width: 760px) { .tv-parear { flex-direction: column; text-align: center; gap: 3vh; } .tv-qr svg { width: min(60vw, 30vh); } }
   @media (max-width: 560px) { .cr-proximo { flex-direction: column; gap: .2rem; } .cr-modelo { display: none; } }
 </style>
 </head>
@@ -70,10 +91,10 @@
 <main class="cr" aria-label="Cronômetro de treino">
   <header class="cr-topo">
     <div class="cr-marca">
-      {% if logo_url %}<img src="{{ logo_url }}" alt="">{% endif %}
-      <span>{{ academia_nome }}</span>
+      <img id="crLogo" src="{{ logo_url or '' }}" alt=""{% if not logo_url %} hidden{% endif %}>
+      <span id="crAcademia">{{ academia_nome }}</span>
     </div>
-    <div class="cr-modelo">{{ cfg.nome }}</div>
+    <div class="cr-modelo" id="crModelo">{{ cfg.nome if cfg else '' }}</div>
   </header>
 
   <section class="cr-centro">
@@ -90,7 +111,7 @@
 
 <p class="cr-dica" id="crDica">Toque em ▶ ou aperte espaço / OK para começar</p>
 <nav class="cr-controles" id="crControles" aria-label="Controles">
-  <a class="cr-btn" href="{{ voltar }}" title="Voltar" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>
+  {% if voltar %}<a class="cr-btn" href="{{ voltar }}" title="Voltar" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>{% endif %}
   <button class="cr-btn" type="button" data-acao="voltar" title="Etapa anterior (←)" aria-label="Etapa anterior"><i class="bi bi-skip-start-fill"></i></button>
   <button class="cr-btn cr-btn--play" type="button" data-acao="alternar" id="crPlay" title="Iniciar / pausar (espaço)" aria-label="Iniciar"><i class="bi bi-play-fill"></i></button>
   <button class="cr-btn" type="button" data-acao="pular" title="Próxima etapa (→)" aria-label="Próxima etapa"><i class="bi bi-skip-end-fill"></i></button>
@@ -99,7 +120,34 @@
   <button class="cr-btn" type="button" data-acao="telacheia" title="Tela cheia (F)" aria-label="Tela cheia"><i class="bi bi-arrows-fullscreen"></i></button>
 </nav>
 
+{% if modo_tv %}
+{# TV comandada pelo celular: o código para parear fica por cima até o
+   celular mandar o treino. #}
+<section class="tv-capa" id="tvCapa" aria-live="polite">
+  <div class="tv-capa__caixa">
+    <div class="tv-parear" id="tvParear">
+      <div class="tv-parear__texto">
+        <h1>Cronômetro na TV</h1>
+        <p>No celular, abra <b id="tvEndereco">o Unimaster › Cronômetro de treino › Controlar a TV</b> e digite o código:</p>
+        <div class="tv-codigo" id="tvCodigo">······</div>
+        <p class="tv-suave">ou leia o QR Code com a câmera do celular</p>
+      </div>
+      <div class="tv-qr" id="tvQr"></div>
+    </div>
+    <div class="tv-esperando" id="tvEsperando" hidden>
+      <h1 id="tvEsperandoTitulo">Conectado</h1>
+      <p>Escolha o treino no celular.</p>
+      <p class="tv-suave">Código desta TV: <b id="tvCodigoPequeno"></b></p>
+    </div>
+    <p class="tv-som" id="tvSom">Aperte <b>OK</b> no controle da TV (ou toque na tela) uma vez para ligar o som.</p>
+  </div>
+</section>
+<p class="tv-status" id="tvStatus" hidden>Sem conexão — o cronômetro continua; os comandos voltam quando a internet voltar.</p>
+<script src="{{ asset('js/cronometro_tela.js') }}"></script>
+<script src="{{ asset('js/cronometro_tv.js') }}"></script>
+{% else %}
 <script>window.CRONOMETRO = {{ cfg|tojson }};</script>
 <script src="{{ asset('js/cronometro_tela.js') }}"></script>
+{% endif %}
 </body>
 </html>

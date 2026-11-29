@@ -1,0 +1,185 @@
+{% extends "base_academia.html" %}
+{% set menu_ativo = 'cronometro' %}
+{% block title %}Controle da TV{% endblock %}
+{% block pagina_titulo %}Controle da TV {{ codigo }}{% endblock %}
+{% block pagina_subtitulo %}<span id="ctStatus" class="ct-status">Conectando…</span>{% endblock %}
+{% block pagina_acoes %}
+  <form method="POST" action="{{ url_for('cronometro.controle_comando', codigo=codigo) }}" id="ctDesconectar"
+        data-confirmar="Desconectar esta TV? Ela volta a mostrar o código.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="acao" value="desconectar">
+    <button type="submit" class="sh__btn"><i class="bi bi-x-lg"></i> Desconectar</button>
+  </form>
+{% endblock %}
+{% block content %}
+<style>
+  .ct { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  @media (max-width: 860px) { .ct { grid-template-columns: minmax(0, 1fr); } }
+  .ct-status { display: inline-flex; align-items: center; gap: .4rem; }
+  .ct-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #bfbcb7; }
+  .ct-status.is-on::before { background: #1a7f43; }
+  .ct-status.is-off::before { background: #c2410c; }
+  /* Espelho da TV: mesma cor de fase, para conferir de relance. */
+  .ct-tv { border-radius: 16px; padding: 1rem 1.1rem; color: #fff; background: #2a2a2e; text-align: center;
+           transition: background-color .3s; }
+  .ct-tv.is-preparacao { background: #6b3a06; } .ct-tv.is-trabalho { background: #0f5132; }
+  .ct-tv.is-descanso { background: #173a7a; } .ct-tv.is-final { background: #8f1d1d; } .ct-tv.is-fim { background: #0b0b0c; }
+  .ct-tv__modelo { font-size: .85rem; opacity: .75; min-height: 1.2em; }
+  .ct-tv__etapa { font-size: 1.3rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; min-height: 1.6em; }
+  .ct-tv__tempo { font-size: clamp(3.4rem, 18vw, 5.5rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .ct-tv__linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; opacity: .85; margin-top: .4rem;
+                  flex-wrap: wrap; }
+  .ct-botoes { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: .6rem; margin-top: .9rem; }
+  .ct-botoes--2 { grid-template-columns: repeat(3, 1fr); margin-top: .6rem; }
+  .ct-b { appearance: none; border: 1px solid var(--sh-line, #e5e7eb); border-radius: 14px; background: var(--sh-surface, #fff);
+          color: var(--sh-ink, #111); min-height: 64px; font-size: 1.5rem; display: flex; align-items: center; justify-content: center;
+          gap: .4rem; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .ct-b span { font-size: .85rem; font-weight: 600; }
+  .ct-b:active { transform: scale(.97); }
+  .ct-b--play { background: var(--sh-ink, #111); color: #fff; border-color: transparent; font-size: 2rem; min-height: 76px; }
+  .ct-b:disabled { opacity: .45; }
+  .ct-secao > h2 { font-size: 1rem; font-weight: 700; margin: 0 0 .6rem; }
+  .ct-lista { display: grid; gap: .5rem; }
+  .ct-modelo { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .85rem;
+               border: 1px solid var(--sh-line, #e5e7eb); border-radius: 12px; }
+  .ct-modelo > div { min-width: 0; }
+  .ct-modelo__nome { font-weight: 700; }
+  .ct-modelo__resumo { font-size: .8rem; color: var(--sh-ink-soft, #6b7280); overflow-wrap: anywhere; }
+  .ct-modelo .sh__btn { flex: 0 0 auto; }
+  .ct-rapido { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem; align-items: end; }
+  .ct-rapido label { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; }
+  .ct-rapido .sh__btn { grid-column: 1 / -1; justify-content: center; }
+  .ct-aviso { font-size: .85rem; color: #a4131f; min-height: 1.2em; margin: .5rem 0 0; }
+</style>
+
+<div class="ct">
+  <section>
+    <div class="ct-tv" id="ctTv" aria-live="polite">
+      <div class="ct-tv__modelo" id="ctModelo">—</div>
+      <div class="ct-tv__etapa" id="ctEtapa">Escolha um treino</div>
+      <div class="ct-tv__tempo" id="ctTempo">--:--</div>
+      <div class="ct-tv__linha"><span id="ctRound"></span><span id="ctFalta"></span></div>
+      <div class="ct-tv__linha"><span id="ctProximo"></span></div>
+    </div>
+    <div class="ct-botoes">
+      <button type="button" class="ct-b" data-acao="voltar" aria-label="Etapa anterior"><i class="bi bi-skip-start-fill"></i></button>
+      <button type="button" class="ct-b ct-b--play" data-acao="alternar" id="ctPlay" aria-label="Iniciar ou pausar"><i class="bi bi-play-fill"></i></button>
+      <button type="button" class="ct-b" data-acao="pular" aria-label="Próxima etapa"><i class="bi bi-skip-end-fill"></i></button>
+    </div>
+    <div class="ct-botoes ct-botoes--2">
+      <button type="button" class="ct-b" data-acao="mais30"><i class="bi bi-plus-lg"></i><span>30 s</span></button>
+      <button type="button" class="ct-b" data-acao="reiniciar"><i class="bi bi-arrow-counterclockwise"></i><span>Recomeçar</span></button>
+      <button type="button" class="ct-b" data-acao="som" id="ctSom"><i class="bi bi-volume-up-fill"></i><span>Som</span></button>
+    </div>
+    <p class="ct-aviso" id="ctAviso" role="status"></p>
+  </section>
+
+  <section class="ct-secao">
+    <h2>Mandar treino para a TV</h2>
+    <div class="ct-lista">
+      {% for p in prontos %}
+      <div class="ct-modelo">
+        <div><div class="ct-modelo__nome">{{ p.config.nome }}</div><div class="ct-modelo__resumo">{{ p.resumo }}</div></div>
+        <button type="button" class="sh__btn js-ct-carregar" data-chave="{{ p.chave }}">Mandar</button>
+      </div>
+      {% endfor %}
+      {% for m in salvos %}
+      <div class="ct-modelo">
+        <div><div class="ct-modelo__nome">{{ m.config.nome }}</div><div class="ct-modelo__resumo">{{ m.resumo }}</div></div>
+        <button type="button" class="sh__btn js-ct-carregar" data-chave="m{{ m.id }}">Mandar</button>
+      </div>
+      {% endfor %}
+    </div>
+    <h2 style="margin-top:1rem">Timer rápido</h2>
+    <form class="ct-rapido" id="ctRapido">
+      <label>Tempo <input class="u-campo__controle" name="tempo" placeholder="4:00" inputmode="numeric" required></label>
+      <label>Rounds <input class="u-campo__controle" name="rounds" type="number" min="1" max="50" value="1"></label>
+      <label>Descanso <input class="u-campo__controle" name="descanso" placeholder="1:00" inputmode="numeric"></label>
+      <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-send"></i> Mandar para a TV</button>
+    </form>
+  </section>
+</div>
+
+<script>
+(function () {
+  var URL_CMD = {{ url_for('cronometro.controle_comando', codigo=codigo)|tojson }};
+  var URL_ESTADO = {{ url_for('cronometro.controle_estado', codigo=codigo)|tojson }};
+  var URL_SAIR = {{ url_for('cronometro.controle')|tojson }};
+  var CSRF = {{ csrf_token()|tojson }};
+  var $ = function (id) { return document.getElementById(id); };
+  var aviso = $('ctAviso'), status = $('ctStatus');
+
+  function enviar(dados) {
+    var f = new FormData();
+    Object.keys(dados).forEach(function (k) { f.append(k, dados[k]); });
+    if (navigator.vibrate) navigator.vibrate(15);
+    aviso.textContent = '';
+    return fetch(URL_CMD, { method: 'POST', body: f, credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) aviso.textContent = res.j.erro || 'Não foi possível mandar o comando.';
+        else if (res.j.modelo) aviso.textContent = '"' + res.j.modelo + '" enviado. Aperte ▶ para começar.';
+        setTimeout(atualizar, 400);
+        return res;
+      })
+      .catch(function () { aviso.textContent = 'Sem conexão. Tente de novo.'; });
+  }
+
+  document.querySelectorAll('[data-acao]').forEach(function (b) {
+    b.addEventListener('click', function () { enviar({ acao: b.getAttribute('data-acao') }); });
+  });
+  document.querySelectorAll('.js-ct-carregar').forEach(function (b) {
+    b.addEventListener('click', function () { enviar({ acao: 'carregar', chave: b.getAttribute('data-chave') }); });
+  });
+  $('ctRapido').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    enviar({ acao: 'carregar', chave: 'rapido', tempo: f.tempo.value, rounds: f.rounds.value, descanso: f.descanso.value });
+  });
+
+  var FASES = ['is-preparacao', 'is-trabalho', 'is-descanso', 'is-final', 'is-pausado', 'is-fim'];
+  function mostrar(e) {
+    var tv = $('ctTv');
+    FASES.forEach(function (c) { tv.classList.toggle(c, !!e && c === 'is-' + e.fase); });
+    $('ctModelo').textContent = e ? e.modelo : '—';
+    $('ctEtapa').textContent = e ? e.etapa : 'Escolha um treino';
+    $('ctTempo').textContent = e ? e.tempo : '--:--';
+    $('ctRound').textContent = e ? e.round : '';
+    $('ctFalta').textContent = e ? e.falta : '';
+    $('ctProximo').textContent = e ? e.proximo : '';
+    $('ctPlay').innerHTML = e && e.rodando ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
+    $('ctSom').innerHTML = (e && e.mudo ? '<i class="bi bi-volume-mute-fill"></i>' : '<i class="bi bi-volume-up-fill"></i>') + '<span>Som</span>';
+  }
+
+  var timer = null;
+  function atualizar() {
+    clearTimeout(timer);
+    fetch(URL_ESTADO, { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 404) { location.href = URL_SAIR; throw new Error('desconectada'); }
+        return r.json();
+      })
+      .then(function (d) {
+        status.textContent = d.ativa ? 'TV conectada' : 'A TV não responde — confira se a página /tv está aberta';
+        status.className = 'ct-status ' + (d.ativa ? 'is-on' : 'is-off');
+        mostrar(d.estado);
+        timer = setTimeout(atualizar, document.hidden ? 5000 : 1000);
+      })
+      .catch(function () {
+        status.textContent = 'Sem conexão';
+        status.className = 'ct-status is-off';
+        timer = setTimeout(atualizar, 3000);
+      });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) atualizar(); });
+
+  // Desconectar: manda o comando e volta para a tela do código.
+  $('ctDesconectar').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    enviar({ acao: 'desconectar' }).then(function () { location.href = URL_SAIR; });
+  });
+
+  atualizar();
+})();
+</script>
+{% endblock %}

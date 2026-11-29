@@ -1,0 +1,34 @@
+{% extends "base_academia.html" %}
+{% set menu_ativo = 'cronometro' %}
+{% block title %}Controlar a TV{% endblock %}
+{% block pagina_titulo %}Controlar a TV pelo celular{% endblock %}
+{% block pagina_subtitulo %}A TV mostra o cronômetro; você escolhe o treino e comanda daqui.{% endblock %}
+{% block pagina_acoes %}
+  <a href="{{ url_for('cronometro.index', academia_id=academia_id) }}" class="sh__btn"><i class="bi bi-arrow-left"></i> Cronômetro</a>
+{% endblock %}
+{% block content %}
+<style>
+  .cp-caixa { max-width: 560px; }
+  .cp-passos { margin: 0 0 1.2rem; padding-left: 1.2rem; display: grid; gap: .45rem; font-size: .95rem; }
+  .cp-passos code { font-size: .95rem; font-weight: 700; color: var(--sh-ink, #111); background: var(--sh-bg-soft, #f4f4f4);
+                    padding: .1rem .4rem; border-radius: 6px; }
+  .cp-form { display: flex; flex-wrap: wrap; gap: .6rem; align-items: stretch; }
+  .cp-codigo { flex: 1 1 220px; font-size: 1.8rem !important; font-weight: 800; letter-spacing: .25em; text-transform: uppercase;
+               text-align: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; padding: .5rem !important; }
+  .cp-form .sh__btn { font-size: 1rem; padding: .6rem 1.2rem; }
+</style>
+<section class="lst-quadro cp-caixa" style="padding:1.1rem 1.2rem">
+  <ol class="cp-passos">
+    <li>Na TV, abra o navegador em <code>{{ request.host }}/tv</code> — não precisa entrar com usuário.</li>
+    <li>Aparece um código de 6 letras e um QR Code. Leia o QR com a câmera do celular ou digite o código abaixo.</li>
+  </ol>
+  <form class="cp-form" method="POST" action="{{ url_for('cronometro.controle_parear') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="academia_id" value="{{ academia_id }}">
+    <input class="u-campo__controle cp-codigo" name="codigo" value="{{ codigo }}" maxlength="7" required
+           autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123"
+           aria-label="Código que aparece na TV" {% if not codigo %}autofocus{% endif %}>
+    <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-tv"></i> Conectar</button>
+  </form>
+</section>
+{% endblock %}

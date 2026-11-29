@@ -56,6 +56,7 @@ from blueprints.exame_faixa import bp_exame_faixa
 from blueprints.aula_particular import bp_aula_particular
 from blueprints.chamada_foto import bp_chamada_foto
 from blueprints.cronometro.routes import bp_cronometro
+from blueprints.cronometro.tv import bp_cronometro_tv
 
 # 🔹 Modelo de Usuário (flask-login)
 from blueprints.auth.user_model import Usuario
@@ -134,6 +135,8 @@ socketio = SocketIO(
 csrf.init_app(app)
 # Blueprint 100% público (sem autenticação) — isento de CSRF
 csrf.exempt(bp_externo)
+# TV do cronômetro: sem login e sem formulário; cada TV se identifica pelo próprio segredo.
+csrf.exempt(bp_cronometro_tv)
 
 
 # ============================================================
@@ -310,6 +313,13 @@ _ESCOLHA_ACADEMIA_PERMITIDOS = {
     "painel.escolher_modo",
     "static",
 }
+
+# Tela do cronômetro na TV (/tv): pública e comandada pelo celular. Se a TV
+# estiver com alguém logado, nenhuma trava de cadastro pode tirá-la da tela.
+_CRONOMETRO_TV_PUBLICO = {"cronometro_tv.tela", "cronometro_tv.sessao", "cronometro_tv.sincronizar"}
+_CPF_BLOQUEIO_PERMITIDOS |= _CRONOMETRO_TV_PUBLICO
+_CADASTRO_ALUNO_PERMITIDOS |= _CRONOMETRO_TV_PUBLICO
+_ESCOLHA_ACADEMIA_PERMITIDOS |= _CRONOMETRO_TV_PUBLICO
 
 
 @app.before_request
@@ -1115,6 +1125,7 @@ app.register_blueprint(bp_exame_faixa)   # Exame de faixa — programa, preços,
 app.register_blueprint(bp_aula_particular)  # Aula particular — combinado por aluno e registro de cada aula
 app.register_blueprint(bp_chamada_foto)     # Chamada por foto — consentimento, liga/desliga e descritores
 app.register_blueprint(bp_cronometro)       # Cronômetro de treino — rounds e descanso na tela do tatame
+app.register_blueprint(bp_cronometro_tv)    # /tv — cronômetro na TV, comandado pelo celular (sem login)
 
 try:
     import pywebpush  # noqa: F401 — dependência opcional em runtime antigo; requirements.txt inclui.

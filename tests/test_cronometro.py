@@ -165,3 +165,121 @@ def test_menu_mostra_o_cronometro(cli):
     c, conn, cur = cli
     h = c.get(f"/cronometro?academia_id={A}").get_data(as_text=True)
     assert "Cronômetro de treino" in h and "bi-stopwatch" in h
+
+
+# ------------------------------------------------------------------ TV + celular
+from utils import cronometro_remoto as remoto  # noqa: E402
+
+
+def _apagar_tv(cur, codigos):
+    for c in codigos:
+        cur.execute("DELETE FROM cronometro_tv_comandos WHERE codigo = %s", (c,))
+        cur.execute("DELETE FROM cronometro_tv WHERE codigo = %s", (c,))
+
+
+@pytest.fixture
+def tv(cli):
+    """Uma TV sem login, com o CSRF ligado como em produção."""
+    c, conn, cur = cli
+    codigos = []
+    anon = app.test_client()
+    try:
+        # A TV não manda token de CSRF: as rotas dela são isentas.
+        app.config["WTF_CSRF_ENABLED"] = True
+        assert anon.get("/tv").status_code == 200
+        d = anon.post("/tv/sessao", json={}).get_json()
+        codigos.append(d["codigo"])
+        assert anon.post("/tv/sincronizar", json={"codigo": d["codigo"], "token": d["token"]}).status_code == 200
+        app.config["WTF_CSRF_ENABLED"] = False
+        yield c, conn, cur, anon, d, codigos
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = False
+        conn.rollback()
+        _apagar_tv(cur, codigos)
+        conn.commit()
+
+
+def _sync(anon, d, depois=0, estado=None, academia_id=None):
+    r = anon.post("/tv/sincronizar", json={"codigo": d["codigo"], "token": d["token"], "depois": depois,
+                                            "estado": estado, "academia_id": academia_id})
+    return r.status_code, r.get_json()
+
+
+def test_tv_ganha_codigo_e_retoma_o_mesmo(tv):
+    c, conn, cur, anon, d, codigos = tv
+    assert remoto.normalizar_codigo(d["codigo"]) == d["codigo"] and "<svg" in d["qr"]
+    assert "/cronometro/controle?codigo=" + d["codigo"] in d["url"]
+    de_novo = anon.post("/tv/sessao", json={"codigo": d["codigo"], "token": d["token"]}).get_json()
+    assert de_novo["codigo"] == d["codigo"]
+    outro = anon.post("/tv/sessao", json={"codigo": d["codigo"], "token": "errado"}).get_json()
+    codigos.append(outro["codigo"])
+    assert outro["codigo"] != d["codigo"]          # sem o segredo, é outra TV
+    assert _sync(anon, dict(d, token="errado"))[0] == 410
+
+
+def test_parear_comandar_e_desconectar(tv):
+    c, conn, cur, anon, d, codigos = tv
+    st, j = _sync(anon, d)
+    assert st == 200 and j["academia_id"] is None
+
+    r = c.post("/cronometro/controle/parear", data={"codigo": d["codigo"].lower(), "academia_id": A})
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/cronometro/controle/{d['codigo']}")
+    assert c.get(f"/cronometro/controle/{d['codigo']}").status_code == 200
+
+    st, j = _sync(anon, d)
+    assert j["academia_id"] == A and j["academia"]["nome"] == "ZZ Cronômetro"
+
+    assert c.post(f"/cronometro/controle/{d['codigo']}/comando",
+                  data={"acao": "carregar", "chave": "randori"}).get_json()["modelo"] == "Randori"
+    c.post(f"/cronometro/controle/{d['codigo']}/comando", data={"acao": "alternar"})
+    st, j = _sync(anon, d, estado={"etapa": "Randori", "tempo": "3:59", "rodando": True, "fase": "trabalho"},
+                  academia_id=A)
+    acoes = [x["acao"] for x in j["comandos"]]
+    assert acoes == ["carregar", "alternar"] and j["comandos"][0]["dados"]["repeticoes"] == 5
+    assert "academia" not in j                     # não mudou: não reenvia nome e logo
+    ultimo = j["comandos"][-1]["id"]
+    assert _sync(anon, d, depois=ultimo, academia_id=A)[1]["comandos"] == []
+
+    e = c.get(f"/cronometro/controle/{d['codigo']}/estado").get_json()
+    assert e["ativa"] and e["estado"]["tempo"] == "3:59"
+
+    # A TV recarregada volta com o mesmo treino.
+    de_novo = anon.post("/tv/sessao", json={"codigo": d["codigo"], "token": d["token"]}).get_json()
+    assert de_novo["modelo"]["nome"] == "Randori" and de_novo["ultimo_id"] == ultimo
+
+    # Timer rápido inválido não vai para a TV.
+    r = c.post(f"/cronometro/controle/{d['codigo']}/comando", data={"acao": "carregar", "chave": "rapido"})
+    assert r.status_code == 400
+    assert c.post(f"/cronometro/controle/{d['codigo']}/comando", data={"acao": "apagar_tudo"}).status_code == 400
+
+    c.post(f"/cronometro/controle/{d['codigo']}/comando", data={"acao": "desconectar"})
+    st, j = _sync(anon, d, depois=ultimo, academia_id=A)
+    assert j["academia"] is None and [x["acao"] for x in j["comandos"]] == ["desconectar"]
+    assert c.get(f"/cronometro/controle/{d['codigo']}/estado").status_code == 404
+
+
+def test_tv_de_outra_academia(tv):
+    c, conn, cur, anon, d, codigos = tv
+    cur.execute("UPDATE cronometro_tv SET id_academia = %s WHERE codigo = %s", (OUTRA, d["codigo"]))
+    conn.commit()
+    # Não comanda, não vê, e não toma a TV para a academia dele.
+    assert c.post(f"/cronometro/controle/{d['codigo']}/comando", data={"acao": "alternar"}).status_code == 404
+    assert c.get(f"/cronometro/controle/{d['codigo']}/estado").status_code == 404
+    h = c.post("/cronometro/controle/parear", data={"codigo": d["codigo"], "academia_id": A},
+               follow_redirects=True).get_data(as_text=True)
+    assert "outra academia" in h
+    conn.commit()
+    cur.execute("SELECT id_academia FROM cronometro_tv WHERE codigo = %s", (d["codigo"],))
+    assert cur.fetchone()["id_academia"] == OUTRA
+
+
+def test_codigo_errado_ou_tv_parada(tv):
+    c, conn, cur, anon, d, codigos = tv
+    h = c.post("/cronometro/controle/parear", data={"codigo": "ZZZZZZ", "academia_id": A},
+               follow_redirects=True).get_data(as_text=True)
+    assert "Código não encontrado" in h
+    cur.execute("UPDATE cronometro_tv SET visto_em = NOW() - INTERVAL 10 MINUTE WHERE codigo = %s", (d["codigo"],))
+    conn.commit()
+    h = c.post("/cronometro/controle/parear", data={"codigo": d["codigo"], "academia_id": A},
+               follow_redirects=True).get_data(as_text=True)
+    assert "Código não encontrado" in h

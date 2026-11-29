@@ -3,6 +3,10 @@
 {% block title %}Cronômetro de treino{% endblock %}
 {% block pagina_titulo %}Cronômetro de treino{% endblock %}
 {% block pagina_subtitulo %}Rounds, descanso e circuito em tela cheia, para a TV ou o tablet do tatame.{% endblock %}
+{% block pagina_acoes %}
+  <a href="{{ url_for('cronometro.controle', academia_id=academia_id) }}" class="sh__btn sh__btn--forte">
+    <i class="bi bi-phone"></i> Controlar a TV pelo celular</a>
+{% endblock %}
 {% block content %}
 <style>
   .cr-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .75rem; }
@@ -137,8 +141,9 @@
 </section>
 
 <p class="cr-nota">
-  <strong>Na TV:</strong> abra este sistema no navegador da TV (ou espelhe o celular), entre com seu usuário e clique em "Abrir".
-  Comandos: <kbd>espaço</kbd> ou <kbd>OK</kbd> inicia e pausa · <kbd>→</kbd> pula etapa · <kbd>←</kbd> volta ·
+  <strong>Na TV, sem login:</strong> abra <strong>{{ request.host }}/tv</strong> no navegador da TV e conecte pelo celular
+  em "Controlar a TV pelo celular". Ou entre com seu usuário na própria TV e clique em "Abrir".
+  Comandos no teclado ou no controle da TV: <kbd>espaço</kbd> ou <kbd>OK</kbd> inicia e pausa · <kbd>→</kbd> pula etapa · <kbd>←</kbd> volta ·
   <kbd>↑</kbd> +30 s · <kbd>R</kbd> recomeça · <kbd>F</kbd> tela cheia · <kbd>M</kbd> som. A tela não apaga enquanto o timer corre.
 </p>
 
