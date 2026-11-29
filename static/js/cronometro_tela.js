@@ -192,6 +192,22 @@
     fundo: $('crFundo'), musica: $('crMusica'), musicaTxt: $('crMusicaTxt'), btnMusica: $('crBtnMusica')
   };
 
+  // ------------------------------------------------------------ estilo do timer
+  var ESTILOS = ['barra', 'anel', 'cheio'];
+  var estilo = 'barra';
+  function mudarEstilo(e) {
+    estilo = ESTILOS.indexOf(e) >= 0 ? e : 'barra';
+    ESTILOS.forEach(function (x) { document.body.classList.toggle('estilo-' + x, x === estilo); });
+  }
+  // p: quanto da etapa já passou (0 a 1); anel e preenchimento acompanham.
+  function progresso(p) {
+    p = Math.max(0, Math.min(1, p || 0));
+    var anel = document.getElementById('crAnel'), cheio = document.getElementById('crCheio');
+    if (anel) anel.style.strokeDashoffset = (100 * (1 - p)).toFixed(2);
+    if (cheio) cheio.style.height = (100 * p).toFixed(2) + '%';
+  }
+  mudarEstilo('barra');
+
   // ------------------------------------------------------------ tema da academia
   var tema = {};
   function rgb(hex) {
@@ -206,6 +222,7 @@
     // Mesma cor clareada, para o rótulo ler bem sobre o preto.
     r.setProperty('--cr-cor-claro', 'rgb(' + c.map(function (x) { return Math.round(x + (255 - x) * 0.32); }).join(',') + ')');
     estiloSom = tema.som || 'classico';
+    mudarEstilo(tema.estilo);
     if (tema.academia && el.academia) texto(el.academia, tema.academia);
     if (tema.logo && el.logo) { el.logo.src = tema.logo; el.logo.hidden = false; }
     texto(el.professor, tema.professor || '');
@@ -334,6 +351,7 @@
         texto(el.tempo, fmt(Math.floor(decorrido() / 1000)));
         texto(el.round, ''); texto(el.proximo, ''); texto(el.falta, ''); texto(el.frase, '');
         fase(rodando ? 'is-trabalho' : 'is-pausado');
+        progresso(decorrido() / 1000 % 60 / 60);   // livre: o anel dá a volta a cada minuto
         musica.situacao('trabalho', rodando, false);
         return;
       }
@@ -344,6 +362,7 @@
         texto(el.round, ''); texto(el.proximo, 'Aperte ▶ para recomeçar'); texto(el.falta, '');
         texto(el.frase, FRASES.length ? '“' + FRASES[FRASES.length - 1] + '”' : '');
         desenharSegs(0);
+        progresso(1);
         fase('is-fim');
         musica.situacao('fim', false, false);
         return;
@@ -379,6 +398,7 @@
       fb.textContent = fmt(Math.ceil(falta));
       el.falta.appendChild(fb);
       desenharSegs(ms);
+      progresso(1 - ms / (e.seg * 1000));
       var emFinal = e.tipo === 'trabalho' && seg <= FINAL_SEG && e.seg > FINAL_SEG;
       fase(rodando && emFinal ? 'is-final' : 'is-' + e.tipo);
       document.body.classList.toggle('is-pausado', !rodando);
@@ -490,6 +510,7 @@
     },
     musica: function () { destravarAudio(); musica.alternar(); },
     musica_proxima: function () { musica.proxima(); },
+    estilo: function () { mudarEstilo(ESTILOS[(ESTILOS.indexOf(estilo) + 1) % ESTILOS.length]); },
     musica_lista: function (d) { if (d && d.musica) { tema.musica = d.musica; musica.configurar(d.musica); } },
     volume: function (d) { musica.volume(d && d.valor != null ? d.valor : d); },
     telacheia: function () {
@@ -578,6 +599,7 @@
     else if (k === 'r' || k === 'R') nome = 'reiniciar';
     else if (k === 'm' || k === 'M') nome = 'som';
     else if (k === 'f' || k === 'F') nome = 'telacheia';
+    else if (k === 'v' || k === 'V') nome = 'estilo';
     mostrarControles();
     if (!nome || (!atual && !gerais[nome])) return;
     ev.preventDefault();

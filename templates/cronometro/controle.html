@@ -33,7 +33,7 @@
   .ct-tv__linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; opacity: .85; margin-top: .4rem;
                   flex-wrap: wrap; }
   .ct-botoes { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: .6rem; margin-top: .9rem; }
-  .ct-botoes--2 { grid-template-columns: repeat(3, 1fr); margin-top: .6rem; }
+  .ct-botoes--2 { grid-template-columns: repeat(4, 1fr); margin-top: .6rem; }
   .ct-b { appearance: none; border: 1px solid var(--sh-line, #e5e7eb); border-radius: 14px; background: var(--sh-surface, #fff);
           color: var(--sh-ink, #111); min-height: 64px; font-size: 1.5rem; display: flex; align-items: center; justify-content: center;
           gap: .4rem; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -150,6 +150,7 @@
       <button type="button" class="ct-b" data-acao="mais30"><i class="bi bi-plus-lg"></i><span>30 s</span></button>
       <button type="button" class="ct-b" data-acao="reiniciar"><i class="bi bi-arrow-counterclockwise"></i><span>Recomeçar</span></button>
       <button type="button" class="ct-b" data-acao="som" id="ctSom"><i class="bi bi-volume-up-fill"></i><span>Som</span></button>
+      <button type="button" class="ct-b" data-acao="estilo" title="Barra, anel ou tela enchendo"><i class="bi bi-circle-half"></i><span>Estilo</span></button>
     </div>
     </div>
     <div class="ct-musica" id="ctMusica"{% if not listas %} hidden{% endif %}>

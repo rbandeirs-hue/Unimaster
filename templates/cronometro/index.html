@@ -18,24 +18,125 @@
   .cr-card__acoes form { display: inline; }
   .cr-secao { margin-bottom: 1.25rem; }
   .cr-secao > h2 { font-size: 1rem; font-weight: 700; margin: 0 0 .6rem; }
-  .cr-rapido { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
-  .cr-rapido label, .cr-editor label { display: flex; flex-direction: column; gap: .25rem; font-size: .84rem; }
-  .cr-rapido input { width: 110px; }
-  .cr-rapido input.cr-nome { width: 200px; max-width: 100%; }
-  .cr-rapido .cr-check { flex-direction: row; align-items: center; gap: .4rem; padding-bottom: .55rem; }
-  .cr-rapido .cr-check input { width: auto; }
-  .cr-editor__topo { display: grid; grid-template-columns: minmax(0, 2fr) 130px 130px; gap: .6rem; }
-  .cr-etapa { display: grid; grid-template-columns: minmax(0, 2fr) 110px 140px 38px; gap: .5rem; align-items: center;
-              margin-top: .5rem; }
-  .cr-etapas__cab { display: grid; grid-template-columns: minmax(0, 2fr) 110px 140px 38px; gap: .5rem;
-                    font-size: .78rem; color: var(--sh-ink-soft, #6b7280); margin-top: .9rem; }
+  /* ---- cartões de configuração (placar, timer rápido, editor) */
+  .cr-cfg { padding: 1.2rem 1.3rem; display: grid; gap: 1rem; align-content: start; }
+  .cr-cfg__cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .5rem 1rem; }
+  .cr-cfg__titulo { font-size: 1.05rem; font-weight: 800; margin: 0; display: flex; align-items: center; gap: .5rem; }
+  .cr-cfg__titulo i { color: var(--sh-red, #e4001b); }
+  .cr-cfg__sub { margin: .15rem 0 0; font-size: .84rem; color: var(--sh-ink-soft, #6b6862); }
+  .cr-cfg form { display: grid; gap: 1rem; }
+  .cr-campo { display: grid; gap: .4rem; min-width: 0; }
+  .cr-rotulo { font-size: .78rem; font-weight: 600; color: var(--sh-ink-soft, #6b6862); }
+  .cr-campo__linha { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  .cr-chip { appearance: none; border: 1px solid var(--sh-line, #e6e4e0); background: var(--sh-surface, #fff); color: var(--sh-ink, #1c1c1c);
+             border-radius: 999px; min-height: 36px; padding: 0 .8rem; font: inherit; font-size: .84rem; cursor: pointer;
+             font-variant-numeric: tabular-nums; }
+  .cr-chip:hover { border-color: var(--sh-ink, #1c1c1c); }
+  .cr-chip[aria-pressed="true"] { background: var(--sh-ink, #1c1c1c); border-color: var(--sh-ink, #1c1c1c); color: #fff; }
+  .cr-tempo-in { width: 5.2rem !important; text-align: center; font-variant-numeric: tabular-nums; }
+  .cr-passo { display: inline-flex; align-items: center; border: 1px solid var(--sh-line, #e6e4e0); border-radius: 999px;
+              background: var(--sh-surface, #fff); overflow: hidden; height: 40px; }
+  .cr-passo button { appearance: none; border: 0; background: none; width: 40px; height: 100%; font-size: 1.05rem; cursor: pointer;
+                     color: var(--sh-ink, #1c1c1c); }
+  .cr-passo button:hover, .cr-passo button:focus-visible { background: var(--sh-page-bg, #faf9f7); }
+  .cr-passo input { width: 3.2rem; border: 0; text-align: center; font: inherit; font-weight: 700; background: none;
+                    -moz-appearance: textfield; font-variant-numeric: tabular-nums; }
+  .cr-passo input::-webkit-outer-spin-button, .cr-passo input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .cr-passo small { padding-right: .7rem; color: var(--sh-ink-soft, #6b6862); font-size: .78rem; }
+  .cr-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .6rem; }
+  .cr-vs__lado { display: grid; gap: .25rem; padding: .7rem .8rem; border-radius: 12px; }
+  .cr-vs__lado span { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  .cr-vs__lado input { border: 0; background: none; font: inherit; font-weight: 700; font-size: 1rem; padding: 0; min-width: 0; color: inherit; }
+  .cr-vs__lado input::placeholder { color: inherit; opacity: .7; font-weight: 500; }
+  .cr-vs__lado input:focus { outline: none; }
+  .cr-vs__lado:focus-within { box-shadow: 0 0 0 3px rgba(228,0,27,.25); }
+  .cr-vs__lado--branco { background: #f4f4f2; color: #1c1c1c; border: 1px solid var(--sh-line, #e6e4e0); }
+  .cr-vs__lado--azul { background: #1d4ed8; color: #fff; }
+  .cr-vs__x { font-weight: 800; color: var(--sh-ink-soft, #6b6862); }
+  .cr-chave { display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; font-size: .9rem; }
+  .cr-chave input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .cr-chave b { position: relative; width: 42px; height: 24px; border-radius: 99px; background: #d6d3ce; transition: background .15s; flex: 0 0 auto; }
+  .cr-chave b::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+                       box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+  .cr-chave input:checked + b { background: var(--sh-red, #e4001b); }
+  .cr-chave input:checked + b::after { transform: translateX(18px); }
+  .cr-chave input:focus-visible + b { outline: 2px solid var(--sh-red, #e4001b); outline-offset: 2px; }
+  .cr-cfg__rodape { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem;
+                    padding-top: .9rem; border-top: 1px solid var(--sh-line, #e6e4e0); }
+  .cr-resumo { font-size: .88rem; color: var(--sh-ink-soft, #6b6862); }
+  .cr-resumo b { color: var(--sh-ink, #1c1c1c); }
+  .cr-atalhos summary { cursor: pointer; font-size: .84rem; color: var(--sh-ink-soft, #6b6862); }
+  .cr-teclas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .35rem 1rem; margin: .6rem 0 0; padding: 0;
+               list-style: none; font-size: .84rem; }
+  .cr-teclas li { display: flex; align-items: center; gap: .5rem; }
+  kbd.cr-k { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9rem; height: 1.7rem; padding: 0 .4rem;
+             border: 1px solid var(--sh-line, #d6d3ce); border-bottom-width: 2px; border-radius: 6px; background: var(--sh-surface, #fff);
+             color: var(--sh-ink, #1c1c1c); font-family: inherit; font-size: .76rem; font-weight: 600; line-height: 1; box-shadow: none; }
+  /* editor de modelo */
+  .cr-ed__topo { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 1rem; align-items: end; }
+  .cr-ed__topo .u-campo__controle { height: 40px; }
+  .cr-previa { display: flex; gap: 3px; height: 10px; border-radius: 99px; overflow: hidden; background: var(--sh-page-bg, #faf9f7); }
+  .cr-previa i { display: block; min-width: 2px; }
+  .cr-previa .is-trabalho { background: var(--sh-red, #e4001b); }
+  .cr-previa .is-descanso { background: #3b82f6; }
+  .cr-previa .is-preparacao { background: #f59e0b; }
+  .cr-ets { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  .cr-et { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 5.6rem auto auto; gap: .5rem; align-items: center;
+           padding: .45rem .5rem .45rem .7rem; border: 1px solid var(--sh-line, #e6e4e0); border-radius: 12px; background: var(--sh-surface, #fff); }
+  .cr-et__n { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+              font-size: .78rem; font-weight: 700; color: #fff; background: var(--sh-red, #e4001b); }
+  .cr-et.is-descanso .cr-et__n { background: #3b82f6; }
+  .cr-et .u-campo__controle { height: 38px; }
+  .cr-tipo { display: inline-flex; border: 1px solid var(--sh-line, #e6e4e0); border-radius: 999px; padding: 2px; background: var(--sh-page-bg, #faf9f7); }
+  .cr-tipo button { appearance: none; border: 0; background: none; border-radius: 999px; padding: .35rem .75rem; font: inherit; font-size: .8rem;
+                    color: var(--sh-ink-soft, #6b6862); cursor: pointer; }
+  .cr-tipo button[aria-pressed="true"] { background: var(--sh-surface, #fff); color: var(--sh-ink, #1c1c1c); font-weight: 700;
+                                         box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .cr-et__acoes { display: flex; }
+  .cr-et__acoes button { appearance: none; border: 0; background: none; width: 34px; height: 34px; border-radius: 8px;
+                         color: var(--sh-ink-soft, #6b6862); cursor: pointer; }
+  .cr-et__acoes button:hover, .cr-et__acoes button:focus-visible { background: var(--sh-page-bg, #faf9f7); color: var(--sh-ink, #1c1c1c); }
+  .cr-mais { appearance: none; width: 100%; border: 2px dashed var(--sh-line, #e6e4e0); border-radius: 12px; background: none; min-height: 44px;
+             font: inherit; font-weight: 600; color: var(--sh-ink-soft, #6b6862); cursor: pointer; }
+  .cr-mais:hover, .cr-mais:focus-visible { border-color: var(--sh-red, #e4001b); color: var(--sh-red, #e4001b); }
   @media (max-width: 640px) {
-    .cr-editor__topo { grid-template-columns: 1fr 1fr; }
-    .cr-editor__topo label:first-child { grid-column: 1 / -1; }
-    .cr-etapa, .cr-etapas__cab { grid-template-columns: minmax(0, 1fr) 80px 38px; }
-    .cr-etapa .cr-etapa__tipo { grid-column: 1 / 3; grid-row: 2; }
-    .cr-etapas__cab span:nth-child(3) { display: none; }
+    .cr-ed__topo { grid-template-columns: 1fr 1fr; }
+    .cr-ed__topo > :first-child { grid-column: 1 / -1; }
+    .cr-et { grid-template-columns: 1.6rem minmax(0, 1fr) 5rem; }
+    .cr-et .cr-tipo { grid-column: 2; }
+    .cr-et__acoes { grid-column: 3; justify-content: flex-end; }
+    .cr-vs { grid-template-columns: minmax(0, 1fr); }
+    .cr-vs__x { display: none; }
   }
+  /* ---- estilo do timer: miniaturas */
+  .cr-estilos { border: 0; padding: 0; margin: 0; }
+  .cr-estilos legend { font-weight: 600; font-size: .9rem; margin-bottom: .5rem; }
+  .cr-estilos__op { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .75rem; }
+  .cr-estilo { position: relative; display: grid; gap: .4rem; cursor: pointer; }
+  .cr-estilo input { position: absolute; opacity: 0; }
+  .cr-estilo__tela { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; background: #0b0b0c; overflow: hidden;
+                     display: flex; align-items: center; justify-content: center; border: 2px solid transparent; }
+  .cr-estilo input:checked + .cr-estilo__tela { border-color: var(--sh-red, #e4001b); box-shadow: 0 0 0 3px rgba(228,0,27,.2); }
+  .cr-estilo input:focus-visible + .cr-estilo__tela { outline: 2px solid var(--sh-red, #e4001b); outline-offset: 3px; }
+  .cr-estilo__tela b { position: relative; color: #fff; font-weight: 800; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+  .cr-estilo__nome { font-size: .84rem; text-align: center; }
+  .cr-estilo__cheio, .cr-estilo__anel, .cr-estilo__barra { display: none; }
+  .cr-estilo__tela--barra .cr-estilo__barra { display: block; position: absolute; left: 10%; right: 10%; bottom: 12%; height: 5px;
+                                              border-radius: 99px; background: rgba(255,255,255,.2); }
+  .cr-estilo__barra i { display: block; width: 62%; height: 100%; border-radius: 99px; background: var(--sh-red, #e4001b); }
+  .cr-estilo__tela--anel .cr-estilo__anel { display: block; position: absolute; height: 86%; transform: rotate(-90deg); }
+  .cr-estilo__anel circle { fill: none; stroke-width: 6; stroke: rgba(255,255,255,.18); }
+  .cr-estilo__anel circle + circle { stroke: var(--sh-red, #e4001b); stroke-dasharray: 100; stroke-dashoffset: 38; stroke-linecap: round; }
+  .cr-estilo__tela--anel b { font-size: 1.1rem; }
+  .cr-estilo__tela--cheio .cr-estilo__cheio { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 62%;
+                                              background: rgba(228,0,27,.55); }
+  /* ---- ajuda da TV */
+  .cr-ajuda { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem 2rem; }
+  @media (max-width: 900px) { .cr-ajuda { grid-template-columns: minmax(0, 1fr); } }
+  .cr-passos { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; counter-reset: p; }
+  .cr-passos li { display: grid; grid-template-columns: 1.8rem minmax(0, 1fr); gap: .6rem; font-size: .9rem; counter-increment: p; }
+  .cr-passos li::before { content: counter(p); width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--sh-ink, #1c1c1c);
+                          color: #fff; font-weight: 700; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; }
   .cr-nota { font-size: .84rem; color: var(--sh-ink-soft, #6b7280); white-space: normal; }
   /* Como no artboard: ação principal na cor da marca, botões em pílula,
      títulos de quadro em tamanho de leitura. */
@@ -189,85 +290,168 @@
   {% if not salvos %}<p class="cr-nota" style="margin:.6rem 0 0">Engrenagem num modelo pronto copia para o editor lá embaixo, para você ajustar e salvar como da academia.</p>{% endif %}
 </section>
 
-<section class="lst-quadro cr-secao" id="luta" style="padding:1rem 1.1rem">
-  <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">Luta com placar</h2>
-  <form class="cr-rapido" method="GET" target="_blank" action="{{ url_for('cronometro.tela', chave='luta') }}">
+<div class="cr-duas cr-secao">
+<section class="lst-quadro cr-cfg" id="luta">
+  <div class="cr-cfg__cab">
+    <div>
+      <h2 class="cr-cfg__titulo"><i class="bi bi-trophy" aria-hidden="true"></i> Luta com placar</h2>
+      <p class="cr-cfg__sub">Waza-ari, ippon, shidos e osaekomi pelas regras da IJF. Só para o treino: nada vai para as competições.</p>
+    </div>
+  </div>
+  <form method="GET" target="_blank" action="{{ url_for('cronometro.tela', chave='luta') }}">
     <input type="hidden" name="academia_id" value="{{ academia_id }}">
-    <label>Tempo <input class="u-campo__controle" name="tempo" value="4:00" inputmode="numeric" required></label>
-    <label>Branco <input class="u-campo__controle cr-nome" name="branco" list="crAlunos" maxlength="40" placeholder="Nome (opcional)"></label>
-    <label>Azul <input class="u-campo__controle cr-nome" name="azul" list="crAlunos" maxlength="40" placeholder="Nome (opcional)"></label>
-    <label class="cr-check"><input type="checkbox" name="golden" value="1" checked> Golden Score no empate</label>
+    <div class="cr-campo">
+      <span class="cr-rotulo" id="crLutaTempoRot">Tempo de luta</span>
+      <div class="cr-campo__linha" role="group" aria-labelledby="crLutaTempoRot">
+        {% for t in ('2:00', '3:00', '4:00', '5:00') %}<button type="button" class="cr-chip" data-alvo="crLutaTempo" data-valor="{{ t }}">{{ t }}</button>{% endfor %}
+        <input class="u-campo__controle cr-tempo-in" id="crLutaTempo" name="tempo" value="4:00" inputmode="numeric" required aria-label="Tempo de luta">
+      </div>
+    </div>
+    <div class="cr-vs">
+      <label class="cr-vs__lado cr-vs__lado--branco"><span>Branco</span>
+        <input name="branco" list="crAlunos" maxlength="40" placeholder="Nome do atleta"></label>
+      <span class="cr-vs__x" aria-hidden="true">×</span>
+      <label class="cr-vs__lado cr-vs__lado--azul"><span>Azul</span>
+        <input name="azul" list="crAlunos" maxlength="40" placeholder="Nome do atleta"></label>
+    </div>
+    <datalist id="crAlunos">{% for n in alunos %}<option value="{{ n }}">{% endfor %}</datalist>
+    <label class="cr-chave"><input type="checkbox" name="golden" value="1" checked><b aria-hidden="true"></b> Golden Score no empate</label>
     <input type="hidden" name="golden" value="0">
-    <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-play-fill"></i> Abrir placar</button>
+    <details class="cr-atalhos">
+      <summary>Atalhos do teclado no placar</summary>
+      <ul class="cr-teclas">
+        <li><kbd class="cr-k">1</kbd>–<kbd class="cr-k">4</kbd> branco: waza-ari, ippon, shido, osaekomi</li>
+        <li><kbd class="cr-k">7</kbd>–<kbd class="cr-k">0</kbd> azul: waza-ari, ippon, shido, osaekomi</li>
+        <li><kbd class="cr-k">espaço</kbd> hajime / matte</li>
+        <li><kbd class="cr-k">T</kbd> toketa</li>
+        <li><kbd class="cr-k">U</kbd> desfazer</li>
+      </ul>
+    </details>
+    <div class="cr-cfg__rodape">
+      <span class="cr-resumo">Osaekomi: <b>10 s</b> waza-ari · <b>20 s</b> ippon</span>
+      <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-play-fill"></i> Abrir placar</button>
+    </div>
   </form>
-  <datalist id="crAlunos">{% for n in alunos %}<option value="{{ n }}">{% endfor %}</datalist>
-  <p class="cr-nota" style="margin:.5rem 0 0">
-    Waza-ari, ippon, shidos, osaekomi (10 s waza-ari, 20 s ippon) e Golden Score, pelas regras da IJF. Só para o treino:
-    nada vai para as competições. Atalhos: <kbd>1</kbd>–<kbd>4</kbd> branco (waza-ari, ippon, shido, osaekomi),
-    <kbd>7</kbd>–<kbd>0</kbd> azul, <kbd>T</kbd> toketa, <kbd>U</kbd> desfazer, <kbd>espaço</kbd> hajime/matte.
-  </p>
 </section>
 
-<section class="lst-quadro cr-secao" style="padding:1rem 1.1rem">
-  <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">Timer rápido</h2>
-  <form class="cr-rapido" method="GET" target="_blank"
-        action="{{ url_for('cronometro.tela', chave='rapido') }}">
+<section class="lst-quadro cr-cfg">
+  <div class="cr-cfg__cab">
+    <div>
+      <h2 class="cr-cfg__titulo"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Timer rápido</h2>
+      <p class="cr-cfg__sub">Monta na hora, sem salvar. Tempo em 4:00 ou em segundos (90).</p>
+    </div>
+  </div>
+  <form method="GET" target="_blank" action="{{ url_for('cronometro.tela', chave='rapido') }}" id="crRapido">
     <input type="hidden" name="academia_id" value="{{ academia_id }}">
-    <label>Tempo <input class="u-campo__controle" name="tempo" placeholder="4:00" required inputmode="numeric"></label>
-    <label>Rounds <input class="u-campo__controle" name="rounds" type="number" min="1" max="50" value="1"></label>
-    <label>Descanso <input class="u-campo__controle" name="descanso" placeholder="1:00" inputmode="numeric"></label>
-    <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-play-fill"></i> Abrir</button>
+    <div class="cr-campo">
+      <span class="cr-rotulo" id="crRapTempoRot">Tempo de cada round</span>
+      <div class="cr-campo__linha" role="group" aria-labelledby="crRapTempoRot">
+        {% for t in ('1:00', '2:00', '3:00', '4:00', '5:00') %}<button type="button" class="cr-chip" data-alvo="crRapTempo" data-valor="{{ t }}">{{ t }}</button>{% endfor %}
+        <input class="u-campo__controle cr-tempo-in" id="crRapTempo" name="tempo" value="4:00" required inputmode="numeric" aria-label="Tempo de cada round">
+      </div>
+    </div>
+    <div class="cr-campo">
+      <span class="cr-rotulo" id="crRapRoundsRot">Rounds</span>
+      <div class="cr-campo__linha">
+        <span class="cr-passo"><button type="button" data-passo="-1" aria-label="Menos um round">−</button><input name="rounds" type="number" min="1" max="50" value="3" aria-labelledby="crRapRoundsRot"><button type="button" data-passo="1" aria-label="Mais um round">+</button></span>
+      </div>
+    </div>
+    <div class="cr-campo">
+      <span class="cr-rotulo" id="crRapDescRot">Descanso entre rounds</span>
+      <div class="cr-campo__linha" role="group" aria-labelledby="crRapDescRot">
+        {% for t, rot in (('', 'Sem'), ('0:30', '0:30'), ('1:00', '1:00'), ('2:00', '2:00')) %}<button type="button" class="cr-chip" data-alvo="crRapDesc" data-valor="{{ t }}">{{ rot }}</button>{% endfor %}
+        <input class="u-campo__controle cr-tempo-in" id="crRapDesc" name="descanso" value="1:00" inputmode="numeric" aria-label="Descanso entre rounds">
+      </div>
+    </div>
+    <div class="cr-cfg__rodape">
+      <span class="cr-resumo" id="crRapResumo" aria-live="polite"></span>
+      <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-play-fill"></i> Abrir</button>
+    </div>
   </form>
-  <p class="cr-nota" style="margin:.5rem 0 0">Tempo em minutos e segundos (4:00) ou só segundos (90).</p>
 </section>
+</div>
 
 {% set ed = em_edicao.config if em_edicao else None %}
-<section class="lst-quadro cr-secao" id="editor" style="padding:1rem 1.1rem">
-  <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">{{ 'Editar modelo' if ed else 'Novo modelo' }}</h2>
+{% macro linha_etapa(e) %}
+<li class="cr-et is-{{ e.tipo if e else 'trabalho' }}">
+  <span class="cr-et__n"></span>
+  <input class="u-campo__controle" name="etapa_nome" maxlength="40" value="{{ e.nome if e else '' }}" placeholder="Ex.: Randori" aria-label="Nome da etapa">
+  <input class="u-campo__controle cr-tempo-in" name="etapa_tempo" value="{{ fmt_tempo(e.seg) if e else '' }}" placeholder="1:00" inputmode="numeric" aria-label="Tempo da etapa">
+  <input type="hidden" name="etapa_tipo" value="{{ e.tipo if e else 'trabalho' }}">
+  <span class="cr-tipo" role="group" aria-label="Tipo da etapa">
+    <button type="button" data-tipo="trabalho" aria-pressed="{{ 'false' if e and e.tipo == 'descanso' else 'true' }}">Trabalho</button>
+    <button type="button" data-tipo="descanso" aria-pressed="{{ 'true' if e and e.tipo == 'descanso' else 'false' }}">Descanso</button>
+  </span>
+  <span class="cr-et__acoes">
+    <button type="button" class="js-et-subir" title="Subir" aria-label="Subir etapa"><i class="bi bi-arrow-up"></i></button>
+    <button type="button" class="js-et-descer" title="Descer" aria-label="Descer etapa"><i class="bi bi-arrow-down"></i></button>
+    <button type="button" class="js-cr-remover" title="Remover" aria-label="Remover etapa"><i class="bi bi-trash"></i></button>
+  </span>
+</li>
+{% endmacro %}
+<section class="lst-quadro cr-cfg cr-secao" id="editor">
+  <div class="cr-cfg__cab">
+    <div>
+      <h2 class="cr-cfg__titulo"><i class="bi bi-sliders" aria-hidden="true"></i> {{ 'Editar modelo' if ed else 'Novo modelo da academia' }}</h2>
+      <p class="cr-cfg__sub">As etapas se repetem na ordem, quantas vezes você definir. O descanso depois do último round não é tocado.</p>
+    </div>
+  </div>
   <form class="cr-editor" method="POST" action="{{ url_for('cronometro.salvar') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="academia_id" value="{{ academia_id }}">
     {% if em_edicao %}<input type="hidden" name="modelo_id" value="{{ em_edicao.id }}">{% endif %}
-    <div class="cr-editor__topo">
-      <label>Nome <input class="u-campo__controle" name="nome" maxlength="80" required
-                         value="{{ ed.nome if ed else '' }}" placeholder="Ex.: Randori infantil"></label>
-      <label>Preparação (s) <input class="u-campo__controle" name="preparacao" type="number" min="0" max="60"
-                                   value="{{ ed.preparacao if ed else 10 }}"></label>
-      <label>Repetições <input class="u-campo__controle" name="repeticoes" type="number" min="1" max="50"
-                               value="{{ ed.repeticoes if ed else 3 }}"></label>
+    <div class="cr-ed__topo">
+      <label class="cr-campo"><span class="cr-rotulo">Nome</span>
+        <input class="u-campo__controle" name="nome" maxlength="80" required value="{{ ed.nome if ed else '' }}" placeholder="Ex.: Randori infantil"></label>
+      <div class="cr-campo"><span class="cr-rotulo" id="crPrepRot">Preparação</span>
+        <span class="cr-passo"><button type="button" data-passo="-5" aria-label="Menos 5 segundos">−</button><input name="preparacao" type="number" min="0" max="60" step="5" value="{{ ed.preparacao if ed else 10 }}" aria-labelledby="crPrepRot"><small>s</small><button type="button" data-passo="5" aria-label="Mais 5 segundos">+</button></span></div>
+      <div class="cr-campo"><span class="cr-rotulo" id="crRepRot">Repetições</span>
+        <span class="cr-passo"><button type="button" data-passo="-1" aria-label="Menos uma repetição">−</button><input name="repeticoes" type="number" min="1" max="50" value="{{ ed.repeticoes if ed else 3 }}" aria-labelledby="crRepRot"><small>×</small><button type="button" data-passo="1" aria-label="Mais uma repetição">+</button></span></div>
     </div>
-    <div class="cr-etapas__cab" aria-hidden="true"><span>Etapa</span><span>Tempo</span><span>Tipo</span><span></span></div>
-    <div id="crEtapas">
-      {% set etapas = ed.etapas if ed else [{'nome': 'Randori', 'seg': 180, 'tipo': 'trabalho'}, {'nome': 'Descanso', 'seg': 60, 'tipo': 'descanso'}] %}
-      {% for e in etapas %}
-      <div class="cr-etapa">
-        <input class="u-campo__controle" name="etapa_nome" maxlength="40" value="{{ e.nome }}" aria-label="Nome da etapa">
-        <input class="u-campo__controle" name="etapa_tempo" value="{{ fmt_tempo(e.seg) }}" inputmode="numeric" aria-label="Tempo da etapa">
-        <select class="u-campo__controle cr-etapa__tipo" name="etapa_tipo" aria-label="Tipo da etapa">
-          <option value="trabalho" {{ 'selected' if e.tipo == 'trabalho' }}>Trabalho</option>
-          <option value="descanso" {{ 'selected' if e.tipo == 'descanso' }}>Descanso</option>
-        </select>
-        <button type="button" class="sh__btn js-cr-remover" title="Remover etapa" aria-label="Remover etapa"><i class="bi bi-x"></i></button>
-      </div>
-      {% endfor %}
+    <div class="cr-campo">
+      <span class="cr-rotulo">Etapas de cada repetição</span>
+      <ol class="cr-ets" id="crEtapas">
+        {% for e in (ed.etapas if ed else [{'nome': 'Randori', 'seg': 180, 'tipo': 'trabalho'}, {'nome': 'Descanso', 'seg': 60, 'tipo': 'descanso'}]) %}{{ linha_etapa(e) }}{% endfor %}
+      </ol>
+      <button type="button" class="cr-mais" id="crAdicionar"><i class="bi bi-plus-lg"></i> Adicionar etapa</button>
     </div>
-    <div style="display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.8rem">
-      <button type="button" class="sh__btn" id="crAdicionar"><i class="bi bi-plus"></i> Etapa</button>
-      <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-check2"></i> Salvar modelo</button>
-      {% if ed %}<a class="sh__btn" href="{{ url_for('cronometro.index', academia_id=academia_id) }}">Cancelar</a>{% endif %}
+    <div class="cr-campo">
+      <span class="cr-rotulo">Como fica o treino</span>
+      <div class="cr-previa" id="crPrevia" aria-hidden="true"></div>
     </div>
-    <p class="cr-nota" style="margin:.6rem 0 0">
-      As etapas se repetem na ordem, quantas vezes você definir. O descanso depois do último round não é tocado.
-    </p>
+    <div class="cr-cfg__rodape">
+      <span class="cr-resumo" id="crEdResumo" aria-live="polite"></span>
+      <span style="display:flex; gap:.5rem">
+        {% if ed %}<a class="sh__btn" href="{{ url_for('cronometro.index', academia_id=academia_id) }}">Cancelar</a>{% endif %}
+        <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-check2"></i> Salvar modelo</button>
+      </span>
+    </div>
   </form>
 </section>
+<template id="crModeloEtapa">{{ linha_etapa(None) }}</template>
 
-<p class="cr-nota">
-  <strong>Na TV, sem login:</strong> abra <strong>{{ request.host }}/tv</strong> no navegador da TV e conecte pelo celular
-  em "Controlar a TV pelo celular". Ou entre com seu usuário na própria TV e clique em "Abrir".
-  Comandos no teclado ou no controle da TV: <kbd>espaço</kbd> ou <kbd>OK</kbd> inicia e pausa · <kbd>→</kbd> pula etapa · <kbd>←</kbd> volta ·
-  <kbd>↑</kbd> +30 s · <kbd>R</kbd> recomeça · <kbd>F</kbd> tela cheia · <kbd>M</kbd> som. A tela não apaga enquanto o timer corre.
-</p>
+<section class="lst-quadro cr-cfg cr-secao">
+  <div class="cr-cfg__cab">
+    <h2 class="cr-cfg__titulo"><i class="bi bi-tv" aria-hidden="true"></i> Usar na TV do tatame</h2>
+  </div>
+  <div class="cr-ajuda">
+    <ol class="cr-passos">
+      <li><span>No navegador da TV, abra <b>{{ request.host }}/tv</b>. Não precisa de login.</span></li>
+      <li><span>No celular, toque em <b>Controlar a TV pelo celular</b> e digite o código que aparece na TV (ou leia o QR).</span></li>
+      <li><span>Escolha o treino na própria TV, com as setas e o OK, ou mande pelo celular. A tela não apaga enquanto o timer corre.</span></li>
+    </ol>
+    <ul class="cr-teclas" aria-label="Teclas do controle e do teclado" style="margin:0">
+      <li><kbd class="cr-k">OK</kbd><kbd class="cr-k">espaço</kbd> inicia e pausa</li>
+      <li><kbd class="cr-k">→</kbd> pula etapa</li>
+      <li><kbd class="cr-k">←</kbd> volta etapa</li>
+      <li><kbd class="cr-k">↑</kbd> +30 s</li>
+      <li><kbd class="cr-k">↓</kbd> música liga / desliga</li>
+      <li><kbd class="cr-k">R</kbd> recomeça</li>
+      <li><kbd class="cr-k">F</kbd> tela cheia</li>
+      <li><kbd class="cr-k">M</kbd> som dos bipes</li>
+    </ul>
+  </div>
+</section>
 
 </div>{# /modelos #}
 
@@ -328,6 +512,24 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="academia_id" value="{{ academia_id }}">
     <input type="hidden" name="aba" value="{{ aba }}">
+    <fieldset class="cr-estilos" style="grid-column: 1 / -1">
+      <legend>Estilo do timer</legend>
+      <div class="cr-estilos__op">
+        {% for k, rot in estilos.items() %}
+        <label class="cr-estilo">
+          <input type="radio" name="estilo" value="{{ k }}" {{ 'checked' if (pref.estilo or 'barra') == k }}>
+          <span class="cr-estilo__tela cr-estilo__tela--{{ k }}" aria-hidden="true">
+            <i class="cr-estilo__cheio"></i>
+            <svg viewBox="0 0 100 100" class="cr-estilo__anel"><circle cx="50" cy="50" r="42" pathLength="100"></circle><circle cx="50" cy="50" r="42" pathLength="100"></circle></svg>
+            <b>3:12</b>
+            <i class="cr-estilo__barra"><i></i></i>
+          </span>
+          <span class="cr-estilo__nome">{{ rot }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="cr-nota" style="margin:.4rem 0 0">Na TV, a tecla <kbd class="cr-k">V</kbd> troca o estilo na hora.</p>
+    </fieldset>
     <div class="cr-form">
       <label>Professor que aparece na TV
         <input class="u-campo__controle" name="professor" maxlength="80" value="{{ pref.professor }}" placeholder="Ex.: Sensei Rodrigo · Faixa preta 3º dan"></label>
@@ -473,17 +675,6 @@
 {{ cartao_tela() }}
 </div>{# /tela #}
 
-<template id="crModeloEtapa">
-  <div class="cr-etapa">
-    <input class="u-campo__controle" name="etapa_nome" maxlength="40" aria-label="Nome da etapa">
-    <input class="u-campo__controle" name="etapa_tempo" inputmode="numeric" placeholder="1:00" aria-label="Tempo da etapa">
-    <select class="u-campo__controle cr-etapa__tipo" name="etapa_tipo" aria-label="Tipo da etapa">
-      <option value="trabalho">Trabalho</option>
-      <option value="descanso">Descanso</option>
-    </select>
-    <button type="button" class="sh__btn js-cr-remover" title="Remover etapa" aria-label="Remover etapa"><i class="bi bi-x"></i></button>
-  </div>
-</template>
 <script>
 (function () {
   // Abas: trocam sem recarregar e ficam no endereço (voltar de um salvar cai na mesma).
@@ -598,25 +789,116 @@
   });
 })();
 (function () {
+  function seg(t) {
+    t = String(t || '').trim().toLowerCase().replace(',', '.');
+    var m = /^(\d{1,3}):([0-5]?\d)$/.exec(t);
+    if (m) return +m[1] * 60 + +m[2];
+    m = /^(\d+(?:\.\d+)?)\s*(m|min|mins|minutos?)$/.exec(t);
+    if (m) return Math.round(parseFloat(m[1]) * 60);
+    m = /^(\d+)\s*(s|seg|segundos?)?$/.exec(t);
+    return m ? +m[1] : 0;
+  }
+  function fmt(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+
+  // Passos (− / +) e atalhos de tempo (chips) valem para os três cartões.
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.cr-passo button');
+    if (b) {
+      var i = b.parentNode.querySelector('input'), d = +b.getAttribute('data-passo');
+      var v = Math.min(+i.max || 999, Math.max(+i.min || 0, (+i.value || 0) + d));
+      i.value = v; i.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    var c = ev.target.closest && ev.target.closest('.cr-chip[data-alvo]');
+    if (c) {
+      var alvo = document.getElementById(c.getAttribute('data-alvo'));
+      alvo.value = c.getAttribute('data-valor');
+      alvo.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  function marcarChips() {
+    document.querySelectorAll('.cr-chip[data-alvo]').forEach(function (c) {
+      var alvo = document.getElementById(c.getAttribute('data-alvo'));
+      c.setAttribute('aria-pressed', seg(alvo.value) === seg(c.getAttribute('data-valor')) ? 'true' : 'false');
+    });
+  }
+
+  // Timer rápido: resumo do que vai abrir.
+  var rap = document.getElementById('crRapido');
+  function resumoRapido() {
+    var t = seg(rap.tempo.value), r = Math.max(1, +rap.rounds.value || 1), d = seg(rap.descanso.value);
+    var el = document.getElementById('crRapResumo');
+    if (!t) { el.textContent = 'Informe o tempo.'; return; }
+    el.innerHTML = '';
+    var txt = (r > 1 ? r + ' rounds de ' : '') + fmt(t) + (r > 1 && d ? ' com ' + fmt(d) + ' de descanso' : '') + ' · total ';
+    el.appendChild(document.createTextNode(txt));
+    var b = document.createElement('b'); b.textContent = fmt(5 + r * t + (r - 1) * d); el.appendChild(b);
+  }
+
+  // Editor: número e cor de cada etapa, prévia em barra e duração total.
   var lista = document.getElementById('crEtapas');
   var modelo = document.getElementById('crModeloEtapa');
+  var form = document.querySelector('.cr-editor');
+  function definirTipo(li, tipo) {
+    li.querySelector('[name=etapa_tipo]').value = tipo;
+    li.classList.toggle('is-descanso', tipo === 'descanso');
+    li.classList.toggle('is-trabalho', tipo !== 'descanso');
+    li.querySelectorAll('.cr-tipo button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-tipo') === tipo ? 'true' : 'false');
+    });
+  }
+  function atualizarEditor() {
+    var rep = Math.max(1, +form.repeticoes.value || 1), prep = +form.preparacao.value || 0;
+    var etapas = [];
+    Array.prototype.forEach.call(lista.children, function (li, i) {
+      li.querySelector('.cr-et__n').textContent = i + 1;
+      etapas.push({ tipo: li.querySelector('[name=etapa_tipo]').value, seg: seg(li.querySelector('[name=etapa_tempo]').value) });
+    });
+    var ultimoTrab = -1;
+    etapas.forEach(function (e, i) { if (e.tipo === 'trabalho') ultimoTrab = i; });
+    var seq = prep ? [{ tipo: 'preparacao', seg: prep }] : [];
+    for (var r = 1; r <= rep; r++) etapas.forEach(function (e, i) { if (e.seg && !(r === rep && i > ultimoTrab)) seq.push(e); });
+    var total = 0, previa = document.getElementById('crPrevia');
+    previa.innerHTML = '';
+    seq.forEach(function (e) {
+      total += e.seg;
+      if (seq.length <= 120) { var i = document.createElement('i'); i.className = 'is-' + e.tipo; i.style.flex = e.seg; previa.appendChild(i); }
+    });
+    var res = document.getElementById('crEdResumo');
+    res.innerHTML = '';
+    res.appendChild(document.createTextNode(rep + '× ' + etapas.length + ' etapa' + (etapas.length > 1 ? 's' : '') + ' · total '));
+    var b = document.createElement('b'); b.textContent = fmt(total); res.appendChild(b);
+  }
   function nova(e) {
     var n = modelo.content.firstElementChild.cloneNode(true);
     if (e) {
       n.querySelector('[name=etapa_nome]').value = e.nome;
-      n.querySelector('[name=etapa_tempo]').value = Math.floor(e.seg / 60) + ':' + ('0' + e.seg % 60).slice(-2);
-      n.querySelector('[name=etapa_tipo]').value = e.tipo;
+      n.querySelector('[name=etapa_tempo]').value = fmt(e.seg);
     }
+    definirTipo(n, e ? e.tipo : (lista.lastElementChild && lista.lastElementChild.querySelector('[name=etapa_tipo]').value === 'trabalho' ? 'descanso' : 'trabalho'));
     lista.appendChild(n);
+    atualizarEditor();
     return n;
   }
   document.getElementById('crAdicionar').addEventListener('click', function () {
     nova().querySelector('input').focus();
   });
   lista.addEventListener('click', function (ev) {
-    var b = ev.target.closest('.js-cr-remover');
-    if (b && lista.children.length > 1) b.closest('.cr-etapa').remove();
+    var b = ev.target.closest('button'); if (!b) return;
+    var li = b.closest('.cr-et');
+    if (b.hasAttribute('data-tipo')) definirTipo(li, b.getAttribute('data-tipo'));
+    else if (b.classList.contains('js-cr-remover') && lista.children.length > 1) li.remove();
+    else if (b.classList.contains('js-et-subir') && li.previousElementSibling) lista.insertBefore(li, li.previousElementSibling);
+    else if (b.classList.contains('js-et-descer') && li.nextElementSibling) lista.insertBefore(li.nextElementSibling, li);
+    atualizarEditor();
   });
+  document.addEventListener('input', function (ev) {
+    if (form.contains(ev.target)) atualizarEditor();
+    if (rap.contains(ev.target)) resumoRapido();
+    marcarChips();
+  });
+  atualizarEditor(); resumoRapido(); marcarChips();
+
   // "Ajustar" num modelo pronto: copia para o editor como um modelo novo.
   // Delegado: vale também para as cópias em "Recentes".
   document.addEventListener('click', function (ev) {
@@ -631,6 +913,7 @@
       f.querySelector('[name=repeticoes]').value = c.repeticoes;
       lista.innerHTML = '';
       c.etapas.forEach(nova);
+      atualizarEditor();
       document.getElementById('editor').scrollIntoView({ behavior: 'smooth' });
       f.querySelector('[name=nome]').focus({ preventScroll: true });
     })();

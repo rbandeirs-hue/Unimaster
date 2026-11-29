@@ -69,6 +69,35 @@
   .cr-frase { font-size: clamp(1.1rem, 4.4vh, 3rem); font-weight: 600; font-style: italic; max-width: 90%; min-height: 0; }
   .cr-frase:empty { display: none; }
 
+  /* ---- estilos do timer (Tela da TV › Estilo; tecla V troca na hora)
+     barra: o padrão, barra de etapas embaixo
+     anel:  círculo de progresso da etapa ao redor do tempo
+     cheio: a cor da etapa sobe pela tela conforme o tempo passa */
+  body { --anel: var(--cr-cor); }
+  body.is-descanso { --anel: #3b82f6; } body.is-preparacao { --anel: #f59e0b; } body.is-final { --anel: #fff; }
+  .cr-nucleo { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4vh; }
+  .cr-anel { display: none; position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+  .cr-anel circle { fill: none; stroke-width: 2.6; }
+  .cr-anel__fundo { stroke: rgba(255,255,255,.12); }
+  .cr-anel__prog { stroke: var(--anel); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100;
+                   transition: stroke-dashoffset .12s linear, stroke .4s; filter: drop-shadow(0 0 1.2vh var(--glow)); }
+  body.estilo-anel .cr-anel { display: block; }
+  body.estilo-anel .cr-nucleo { width: min(66vh, 86vw); height: min(66vh, 86vw); padding: 0 6%; }
+  body.estilo-anel .cr-tempo { font-size: min(21vh, 27vw); }
+  body.estilo-anel .cr-rotulo { font-size: clamp(.75rem, 2.4vh, 1.7rem); letter-spacing: .3em; max-width: 80%; }
+  body.estilo-anel .cr-rotulo { white-space: normal; line-height: 1.5; }
+  body.estilo-anel .cr-rotulo span { display: block; }
+  body.estilo-anel .cr-rotulo #crRound::after { content: none; }
+  body.estilo-anel .cr-rotulo #crRound { font-size: .8em; opacity: .8; }
+  body.estilo-anel .cr-proximo { font-size: clamp(.85rem, 2.6vh, 1.8rem); }
+  body.estilo-anel .cr-centro { gap: 2vh; }
+  .cr-cheio { position: fixed; left: 0; right: 0; bottom: 0; height: 0; display: none; pointer-events: none;
+              background: var(--anel); opacity: .42; transition: height .12s linear, background-color .4s; }
+  body.estilo-cheio .cr-cheio { display: block; }
+  body.estilo-cheio.is-final .cr-cheio { display: none; }
+  body.estilo-anel .cr-segs, body.estilo-cheio .cr-segs { display: none; }
+  body.modo-luta .cr-cheio { display: none !important; }
+
   .cr-rodape { display: grid; gap: 1.4vh; }
   .cr-segs { display: flex; gap: clamp(2px, .4vw, 6px); height: clamp(6px, 1.1vh, 12px); }
   .cr-segs[hidden] { display: none; }
@@ -231,6 +260,7 @@
 <body class="is-pausado{% if modo_tv %} modo-tv{% endif %}">
 <div class="cr-fundo" id="crFundo" hidden></div>
 <div class="cr-brilho" aria-hidden="true"></div>
+<div class="cr-cheio" id="crCheio" aria-hidden="true"></div>
 <div class="cr-final" aria-hidden="true"></div>
 <main class="cr" aria-label="Cronômetro de treino">
   <header class="cr-topo">
@@ -245,9 +275,15 @@
   </header>
 
   <section class="cr-centro">
-    <div class="cr-rotulo" aria-live="polite"><span id="crRound"></span><span id="crEtapa">Pronto</span></div>
-    <div class="cr-tempo" id="crTempo" role="timer" aria-atomic="true">0:00</div>
-    <div class="cr-proximo" id="crProximo"></div>
+    <div class="cr-nucleo">
+      <svg class="cr-anel" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="cr-anel__fundo" cx="50" cy="50" r="46" pathLength="100"></circle>
+        <circle class="cr-anel__prog" id="crAnel" cx="50" cy="50" r="46" pathLength="100"></circle>
+      </svg>
+      <div class="cr-rotulo" aria-live="polite"><span id="crRound"></span><span id="crEtapa">Pronto</span></div>
+      <div class="cr-tempo" id="crTempo" role="timer" aria-atomic="true">0:00</div>
+      <div class="cr-proximo" id="crProximo"></div>
+    </div>
     <div class="cr-frase" id="crFrase"></div>
   </section>
 
@@ -309,6 +345,7 @@
   <button class="cr-btn" type="button" data-acao="reiniciar" title="Recomeçar (R)" aria-label="Recomeçar"><i class="bi bi-arrow-counterclockwise"></i></button>
   <button class="cr-btn" type="button" data-acao="som" id="crSom" title="Som (M)" aria-label="Desligar som"><i class="bi bi-volume-up-fill"></i></button>
   <button class="cr-btn" type="button" data-acao="musica" id="crBtnMusica" title="Música (↓)" aria-label="Música" hidden><i class="bi bi-music-note-beamed"></i></button>
+  <button class="cr-btn" type="button" data-acao="estilo" title="Estilo do timer (V)" aria-label="Trocar estilo do timer"><i class="bi bi-circle-half"></i></button>
   <button class="cr-btn" type="button" data-acao="telacheia" title="Tela cheia (F)" aria-label="Tela cheia"><i class="bi bi-arrows-fullscreen"></i></button>
 </nav>
 

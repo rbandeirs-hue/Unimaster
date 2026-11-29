@@ -373,9 +373,11 @@ def expandir_playlist(cur, id_academia, cfg):
 # ------------------------------------------------------------------ tela da TV
 CORES = {"vermelho": "#e4001b", "verde": "#16a34a", "laranja": "#f97316", "roxo": "#7c3aed"}
 SONS = {"classico": "Bipe clássico", "gongo": "Gongo", "apito": "Apito"}
+# Como o tempo aparece na TV (static/js/cronometro_tela.js).
+ESTILOS = {"barra": "Barra", "anel": "Anel ao redor do tempo", "cheio": "Tela enchendo de cor"}
 QUANDO_MUSICA = {"trabalho": "Só no round (pausa no descanso)", "sempre": "O treino todo"}
 FRASES_MAX = 30
-PREF_PADRAO = {"professor": "", "cor": "vermelho", "frases": [], "fundo": "", "som": "classico",
+PREF_PADRAO = {"professor": "", "cor": "vermelho", "frases": [], "fundo": "", "som": "classico", "estilo": "barra",
                "musica": {"lista": "", "quando": "trabalho", "abaixar": True, "aleatoria": True, "volume": 60}}
 
 MUSICA_EXT = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".ogg": "audio/ogg",
@@ -423,6 +425,8 @@ def normalizar_preferencias(dados, atual=None):
         p["frases"] = [f.strip()[:120] for f in (fr or []) if f and f.strip()][:FRASES_MAX]
     if dados.get("som") in SONS:
         p["som"] = dados["som"]
+    if dados.get("estilo") in ESTILOS:
+        p["estilo"] = dados["estilo"]
     m = dict(PREF_PADRAO["musica"], **(p.get("musica") or {}))
     dm = dados.get("musica") if isinstance(dados.get("musica"), dict) else dados
     if "musica_lista" in dm or "lista" in dm:

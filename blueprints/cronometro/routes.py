@@ -126,7 +126,7 @@ def index():
         em_edicao=em_edicao, fmt_tempo=crono.fmt_tempo, alunos=alunos,
         cartoes=_cardapio(cur=None, aid=aid, modelos=modelos, playlists=playlists),
         categorias=[c for c in crono.CATEGORIAS] + (["Da academia"] if modelos else []) + (["Playlist"] if playlists else []),
-        pref=pref, listas=listas, cores=crono.CORES, sons=crono.SONS, quando_musica=crono.QUANDO_MUSICA,
+        pref=pref, listas=listas, cores=crono.CORES, estilos=crono.ESTILOS, sons=crono.SONS, quando_musica=crono.QUANDO_MUSICA,
         fundo_url=_fundo_url(aid, pref), musica_max_mb=crono.MUSICA_MAX_MB,
     )
 
@@ -200,7 +200,7 @@ def _tema(cur, aid, lista=None):
     return {
         "academia": academia_nome, "logo": logo_url, "professor": pref["professor"],
         "cor": crono.CORES.get(pref["cor"], crono.CORES["vermelho"]), "frases": pref["frases"],
-        "fundo": _fundo_url(aid, pref), "som": pref["som"],
+        "fundo": _fundo_url(aid, pref), "som": pref["som"], "estilo": pref.get("estilo") or "barra",
         "musica": dict(musica, faixas=faixas),
     }
 
