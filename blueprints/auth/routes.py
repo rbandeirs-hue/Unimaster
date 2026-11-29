@@ -241,10 +241,12 @@ def login():
             flash("Para continuar, cadastre seu CPF. Ele será o seu novo login.", "info")
             return redirect(url_for("auth.cadastrar_cpf"))
 
-        # Quem leu o QR de check-in sem estar logado volta para ele. Só esse
-        # destino é aceito: o resto do sistema entra pelo painel, como sempre.
+        # Quem leu um QR sem estar logado volta para ele: o de check-in e o da
+        # TV do cronômetro (/cronometro/controle?codigo=…). Só esses destinos
+        # são aceitos: o resto do sistema entra pelo painel, como sempre.
         proximo = (request.args.get("next") or "").strip()
-        if proximo.startswith("/checkin/") and "//" not in proximo and "\\" not in proximo:
+        if (proximo.startswith(("/checkin/", "/cronometro/controle"))
+                and "//" not in proximo and "\\" not in proximo):
             return redirect(proximo)
 
         return redirect(url_for("painel.home"))
