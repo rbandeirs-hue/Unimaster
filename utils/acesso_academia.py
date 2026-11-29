@@ -23,13 +23,13 @@ AREAS = ("financeiro", "academico")
 BLUEPRINTS_AREA = {
     "financeiro": {"financeiro", "financeiro_painel"},
     "academico": {"presencas", "checkin", "turmas", "exame_faixa", "calendario", "eventos_competicoes",
-                  "competicoes", "aula_particular"},
+                  "competicoes", "aula_particular", "cronometro"},
 }
 # Itens do menu lateral (chaves de utils/menu.py) de cada área.
 MENU_AREA = {
     "financeiro": {"financeiro"},
     "academico": {"presencas", "chamada_qr", "turmas", "aulas_particulares", "ranking", "exame_faixa",
-                  "calendario", "eventos", "competicoes", "ata", "historico"},
+                  "calendario", "eventos", "competicoes", "ata", "historico", "cronometro"},
 }
 # Só o gestor principal gerencia usuários e o acesso deles.
 MENU_SO_PRINCIPAL = {"usuarios"}

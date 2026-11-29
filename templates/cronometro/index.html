@@ -1,0 +1,194 @@
+{% extends "base_academia.html" %}
+{% set menu_ativo = 'cronometro' %}
+{% block title %}Cronômetro de treino{% endblock %}
+{% block pagina_titulo %}Cronômetro de treino{% endblock %}
+{% block pagina_subtitulo %}Rounds, descanso e circuito em tela cheia, para a TV ou o tablet do tatame.{% endblock %}
+{% block content %}
+<style>
+  .cr-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .75rem; }
+  .cr-card { border: 1px solid var(--sh-line, #e5e7eb); border-radius: 14px; padding: .9rem 1rem;
+             display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+  .cr-card__nome { font-weight: 700; }
+  .cr-card__resumo { font-size: .84rem; color: var(--sh-ink-soft, #6b7280); overflow-wrap: anywhere; flex: 1; }
+  .cr-card__acoes { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+  .cr-card__acoes form { display: inline; }
+  .cr-secao { margin-bottom: 1.25rem; }
+  .cr-secao > h2 { font-size: 1rem; font-weight: 700; margin: 0 0 .6rem; }
+  .cr-rapido { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
+  .cr-rapido label, .cr-editor label { display: flex; flex-direction: column; gap: .25rem; font-size: .84rem; }
+  .cr-rapido input { width: 110px; }
+  .cr-editor__topo { display: grid; grid-template-columns: minmax(0, 2fr) 130px 130px; gap: .6rem; }
+  .cr-etapa { display: grid; grid-template-columns: minmax(0, 2fr) 110px 140px 38px; gap: .5rem; align-items: center;
+              margin-top: .5rem; }
+  .cr-etapas__cab { display: grid; grid-template-columns: minmax(0, 2fr) 110px 140px 38px; gap: .5rem;
+                    font-size: .78rem; color: var(--sh-ink-soft, #6b7280); margin-top: .9rem; }
+  @media (max-width: 640px) {
+    .cr-editor__topo { grid-template-columns: 1fr 1fr; }
+    .cr-editor__topo label:first-child { grid-column: 1 / -1; }
+    .cr-etapa, .cr-etapas__cab { grid-template-columns: minmax(0, 1fr) 80px 38px; }
+    .cr-etapa .cr-etapa__tipo { grid-column: 1 / 3; grid-row: 2; }
+    .cr-etapas__cab span:nth-child(3) { display: none; }
+  }
+  .cr-nota { font-size: .84rem; color: var(--sh-ink-soft, #6b7280); white-space: normal; }
+  .cr-nota kbd { font-size: .78rem; padding: .05rem .35rem; border: 1px solid var(--sh-line, #ddd);
+                 border-radius: 4px; background: var(--sh-bg-soft, #f6f6f6); color: var(--sh-ink, #111);
+                 box-shadow: none; font-family: inherit; }
+</style>
+
+<section class="cr-secao">
+  <h2>Modelos prontos</h2>
+  <div class="cr-grade">
+    {% for p in prontos %}
+    <article class="cr-card">
+      <div class="cr-card__nome">{{ p.config.nome }}</div>
+      <div class="cr-card__resumo">{{ p.resumo }}</div>
+      <div class="cr-card__acoes">
+        <a class="sh__btn sh__btn--forte" target="_blank" rel="noopener"
+           href="{{ url_for('cronometro.tela', chave=p.chave, academia_id=academia_id) }}"><i class="bi bi-play-fill"></i> Abrir</a>
+        {% if p.config.modo != 'progressivo' %}
+        <button type="button" class="sh__btn js-cr-base" data-config='{{ p.config|tojson|forceescape }}'
+                title="Copiar para o editor e ajustar tempos ou rounds">Ajustar</button>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="lst-quadro cr-secao" style="padding:1rem 1.1rem">
+  <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">Timer rápido</h2>
+  <form class="cr-rapido" method="GET" target="_blank"
+        action="{{ url_for('cronometro.tela', chave='rapido') }}">
+    <input type="hidden" name="academia_id" value="{{ academia_id }}">
+    <label>Tempo <input class="u-campo__controle" name="tempo" placeholder="4:00" required inputmode="numeric"></label>
+    <label>Rounds <input class="u-campo__controle" name="rounds" type="number" min="1" max="50" value="1"></label>
+    <label>Descanso <input class="u-campo__controle" name="descanso" placeholder="1:00" inputmode="numeric"></label>
+    <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-play-fill"></i> Abrir</button>
+  </form>
+  <p class="cr-nota" style="margin:.5rem 0 0">Tempo em minutos e segundos (4:00) ou só segundos (90).</p>
+</section>
+
+<section class="cr-secao">
+  <h2>Modelos da academia</h2>
+  {% if salvos %}
+  <div class="cr-grade">
+    {% for m in salvos %}
+    <article class="cr-card">
+      <div class="cr-card__nome">{{ m.config.nome }}</div>
+      <div class="cr-card__resumo">{{ m.resumo }}</div>
+      <div class="cr-card__acoes">
+        <a class="sh__btn sh__btn--forte" target="_blank" rel="noopener"
+           href="{{ url_for('cronometro.tela', chave='m' ~ m.id, academia_id=academia_id) }}"><i class="bi bi-play-fill"></i> Abrir</a>
+        <a class="sh__btn" href="{{ url_for('cronometro.index', academia_id=academia_id, editar=m.id) }}#editor">Editar</a>
+        <form method="POST" action="{{ url_for('cronometro.excluir', modelo_id=m.id) }}"
+              data-confirmar="Excluir o modelo &quot;{{ m.config.nome }}&quot;?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="academia_id" value="{{ academia_id }}">
+          <button type="submit" class="sh__btn" title="Excluir" aria-label="Excluir {{ m.config.nome }}"><i class="bi bi-trash"></i></button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="lst-vazio">Nenhum modelo salvo ainda. Monte o seu abaixo, ou use "Ajustar" num modelo pronto.</p>
+  {% endif %}
+</section>
+
+{% set ed = em_edicao.config if em_edicao else None %}
+<section class="lst-quadro cr-secao" id="editor" style="padding:1rem 1.1rem">
+  <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">{{ 'Editar modelo' if ed else 'Novo modelo' }}</h2>
+  <form class="cr-editor" method="POST" action="{{ url_for('cronometro.salvar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="academia_id" value="{{ academia_id }}">
+    {% if em_edicao %}<input type="hidden" name="modelo_id" value="{{ em_edicao.id }}">{% endif %}
+    <div class="cr-editor__topo">
+      <label>Nome <input class="u-campo__controle" name="nome" maxlength="80" required
+                         value="{{ ed.nome if ed else '' }}" placeholder="Ex.: Randori infantil"></label>
+      <label>Preparação (s) <input class="u-campo__controle" name="preparacao" type="number" min="0" max="60"
+                                   value="{{ ed.preparacao if ed else 10 }}"></label>
+      <label>Repetições <input class="u-campo__controle" name="repeticoes" type="number" min="1" max="50"
+                               value="{{ ed.repeticoes if ed else 3 }}"></label>
+    </div>
+    <div class="cr-etapas__cab" aria-hidden="true"><span>Etapa</span><span>Tempo</span><span>Tipo</span><span></span></div>
+    <div id="crEtapas">
+      {% set etapas = ed.etapas if ed else [{'nome': 'Randori', 'seg': 180, 'tipo': 'trabalho'}, {'nome': 'Descanso', 'seg': 60, 'tipo': 'descanso'}] %}
+      {% for e in etapas %}
+      <div class="cr-etapa">
+        <input class="u-campo__controle" name="etapa_nome" maxlength="40" value="{{ e.nome }}" aria-label="Nome da etapa">
+        <input class="u-campo__controle" name="etapa_tempo" value="{{ fmt_tempo(e.seg) }}" inputmode="numeric" aria-label="Tempo da etapa">
+        <select class="u-campo__controle cr-etapa__tipo" name="etapa_tipo" aria-label="Tipo da etapa">
+          <option value="trabalho" {{ 'selected' if e.tipo == 'trabalho' }}>Trabalho</option>
+          <option value="descanso" {{ 'selected' if e.tipo == 'descanso' }}>Descanso</option>
+        </select>
+        <button type="button" class="sh__btn js-cr-remover" title="Remover etapa" aria-label="Remover etapa"><i class="bi bi-x"></i></button>
+      </div>
+      {% endfor %}
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.8rem">
+      <button type="button" class="sh__btn" id="crAdicionar"><i class="bi bi-plus"></i> Etapa</button>
+      <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-check2"></i> Salvar modelo</button>
+      {% if ed %}<a class="sh__btn" href="{{ url_for('cronometro.index', academia_id=academia_id) }}">Cancelar</a>{% endif %}
+    </div>
+    <p class="cr-nota" style="margin:.6rem 0 0">
+      As etapas se repetem na ordem, quantas vezes você definir. O descanso depois do último round não é tocado.
+    </p>
+  </form>
+</section>
+
+<p class="cr-nota">
+  <strong>Na TV:</strong> abra este sistema no navegador da TV (ou espelhe o celular), entre com seu usuário e clique em "Abrir".
+  Comandos: <kbd>espaço</kbd> ou <kbd>OK</kbd> inicia e pausa · <kbd>→</kbd> pula etapa · <kbd>←</kbd> volta ·
+  <kbd>↑</kbd> +30 s · <kbd>R</kbd> recomeça · <kbd>F</kbd> tela cheia · <kbd>M</kbd> som. A tela não apaga enquanto o timer corre.
+</p>
+
+<template id="crModeloEtapa">
+  <div class="cr-etapa">
+    <input class="u-campo__controle" name="etapa_nome" maxlength="40" aria-label="Nome da etapa">
+    <input class="u-campo__controle" name="etapa_tempo" inputmode="numeric" placeholder="1:00" aria-label="Tempo da etapa">
+    <select class="u-campo__controle cr-etapa__tipo" name="etapa_tipo" aria-label="Tipo da etapa">
+      <option value="trabalho">Trabalho</option>
+      <option value="descanso">Descanso</option>
+    </select>
+    <button type="button" class="sh__btn js-cr-remover" title="Remover etapa" aria-label="Remover etapa"><i class="bi bi-x"></i></button>
+  </div>
+</template>
+<script>
+(function () {
+  var lista = document.getElementById('crEtapas');
+  var modelo = document.getElementById('crModeloEtapa');
+  function nova(e) {
+    var n = modelo.content.firstElementChild.cloneNode(true);
+    if (e) {
+      n.querySelector('[name=etapa_nome]').value = e.nome;
+      n.querySelector('[name=etapa_tempo]').value = Math.floor(e.seg / 60) + ':' + ('0' + e.seg % 60).slice(-2);
+      n.querySelector('[name=etapa_tipo]').value = e.tipo;
+    }
+    lista.appendChild(n);
+    return n;
+  }
+  document.getElementById('crAdicionar').addEventListener('click', function () {
+    nova().querySelector('input').focus();
+  });
+  lista.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.js-cr-remover');
+    if (b && lista.children.length > 1) b.closest('.cr-etapa').remove();
+  });
+  // "Ajustar" num modelo pronto: copia para o editor como um modelo novo.
+  document.querySelectorAll('.js-cr-base').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var c = JSON.parse(b.getAttribute('data-config'));
+      var f = document.querySelector('.cr-editor');
+      var id = f.querySelector('[name=modelo_id]'); if (id) id.remove();
+      f.querySelector('[name=nome]').value = c.nome + ' (minha versão)';
+      f.querySelector('[name=preparacao]').value = c.preparacao;
+      f.querySelector('[name=repeticoes]').value = c.repeticoes;
+      lista.innerHTML = '';
+      c.etapas.forEach(nova);
+      document.getElementById('editor').scrollIntoView({ behavior: 'smooth' });
+      f.querySelector('[name=nome]').focus({ preventScroll: true });
+    });
+  });
+})();
+</script>
+{% endblock %}

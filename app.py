@@ -55,6 +55,7 @@ from blueprints.zempo import bp_zempo, bp_zempo_publico
 from blueprints.exame_faixa import bp_exame_faixa
 from blueprints.aula_particular import bp_aula_particular
 from blueprints.chamada_foto import bp_chamada_foto
+from blueprints.cronometro.routes import bp_cronometro
 
 # 🔹 Modelo de Usuário (flask-login)
 from blueprints.auth.user_model import Usuario
@@ -1113,6 +1114,7 @@ app.register_blueprint(bp_zempo_publico)  # Zempo/CBJ — formulário público d
 app.register_blueprint(bp_exame_faixa)   # Exame de faixa — programa, preços, banca e modo estudo
 app.register_blueprint(bp_aula_particular)  # Aula particular — combinado por aluno e registro de cada aula
 app.register_blueprint(bp_chamada_foto)     # Chamada por foto — consentimento, liga/desliga e descritores
+app.register_blueprint(bp_cronometro)       # Cronômetro de treino — rounds e descanso na tela do tatame
 
 try:
     import pywebpush  # noqa: F401 — dependência opcional em runtime antigo; requirements.txt inclui.
