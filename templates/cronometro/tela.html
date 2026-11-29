@@ -250,6 +250,10 @@
                display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 3vw; font-size: clamp(.8rem, 2.2vh, 1.3rem);
                color: rgba(255,255,255,.75); }
   .tv-teclas b { color: #fff; }
+  .tv-aviso { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; margin: 0; max-width: 90vw;
+              padding: 3vh 4vw; border-radius: 20px; background: rgba(20,20,20,.94); border: 2px solid var(--cr-cor);
+              font-size: clamp(1.1rem, 4vh, 2.6rem); text-align: center; box-shadow: 0 2vh 6vh rgba(0,0,0,.6); }
+  .tv-aviso[hidden] { display: none; }
   .tv-status { position: fixed; top: 0; left: 0; right: 0; z-index: 6; margin: 0; padding: .5rem 1rem; text-align: center;
                background: #8f1d1d; color: #fff; font-size: clamp(.85rem, 2vh, 1.2rem); }
   .tv-status[hidden] { display: none; }
@@ -380,6 +384,7 @@
     </ul>
   </div>
 </section>
+<p class="tv-aviso" id="tvAviso" role="status" hidden>Aperte <b>OK</b> no controle da TV para entrar em tela cheia</p>
 <p class="tv-status" id="tvStatus" hidden>Sem conexão — o cronômetro continua; os comandos voltam quando a internet voltar.</p>
 <script src="{{ asset('js/cronometro_luta.js') }}"></script>
 <script src="{{ asset('js/cronometro_tela.js') }}"></script>

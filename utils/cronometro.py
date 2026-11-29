@@ -35,6 +35,9 @@ def _rounds(nome, cat, desc, rep, trabalho, seg, descanso=None, seg_desc=0, prep
     return {"nome": nome, "categoria": cat, "descricao": desc, "preparacao": prep, "repeticoes": rep, "etapas": etapas}
 
 
+# Modos que não aparecem em cartões, cardápio da TV nem no celular.
+FORA_DAS_LISTAS = ("luta",)
+
 # Categorias, na ordem em que aparecem nos filtros do painel e no cardápio da TV.
 CATEGORIAS = ("Judô", "Condicionamento", "Aula", "Competição", "Livre")
 
@@ -84,12 +87,10 @@ PRONTOS = {
                    {"nome": "Trocar posição", "seg": 10, "tipo": "descanso"}],
     },
     # ---- competição
+    # "luta" (placar de treino) fica só como base da rota /cronometro/tela/luta:
+    # saiu das listas a pedido (FORA_DAS_LISTAS); o placar continua no código.
     "luta": {
         "nome": "Luta com placar", "categoria": "Competição", "modo": "luta", "seg": 240, "golden": True,
-        "branco": "Branco", "azul": "Azul",
-    },
-    "luta_kids": {
-        "nome": "Luta infantil com placar", "categoria": "Competição", "modo": "luta", "seg": 120, "golden": True,
         "branco": "Branco", "azul": "Azul",
     },
     "shiai": _rounds("Shiai simulado", "Competição", "3 lutas de 4 min, com 2 min entre elas",

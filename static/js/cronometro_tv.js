@@ -10,7 +10,9 @@
   'use strict';
 
   var CHAVE = 'cronometro_tv';
-  var INTERVALO = 1000, INTERVALO_SEM_PAR = 2000, INTERVALO_ERRO = 3000;
+  // Pareada, a TV pergunta 2,5 vezes por segundo: um toque no celular chega
+  // em até ~0,4 s. Depois de um comando ela responde logo, para o celular ver.
+  var INTERVALO = 400, INTERVALO_SEM_PAR = 2000, INTERVALO_ERRO = 3000, DEPOIS_DE_COMANDO = 120;
 
   var el = {
     capa: document.getElementById('tvCapa'), parear: document.getElementById('tvParear'),
@@ -164,8 +166,44 @@
     timer = setTimeout(sincronizar, ms || (academia ? INTERVALO : INTERVALO_SEM_PAR));
   }
 
+  // ------------------------------------------------------------ tela cheia pelo celular
+  // O navegador só deixa ENTRAR em tela cheia com um gesto na própria TV;
+  // comando vindo da rede não conta. Sair sempre funciona. Se a entrada for
+  // recusada, a TV pede um OK no controle remoto e esse OK já entra.
+  var pedirTelaCheia = false, aviso = document.getElementById('tvAviso');
+  function emTelaCheia() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function entrarTelaCheia() {
+    var r = document.documentElement;
+    try {
+      var p = r.requestFullscreen ? r.requestFullscreen() : (r.webkitRequestFullscreen ? r.webkitRequestFullscreen() : null);
+      return p && p.then ? p : null;
+    } catch (e) { return null; }
+  }
+  function mostrarAviso(sim) { pedirTelaCheia = sim; if (aviso) aviso.hidden = !sim; }
+  function telaCheiaRemota() {
+    if (emTelaCheia()) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      return;
+    }
+    var p = entrarTelaCheia();
+    if (p) p.then(function () { mostrarAviso(false); }, function () { mostrarAviso(true); });
+    else setTimeout(function () { if (!emTelaCheia()) mostrarAviso(true); }, 400);
+  }
+  // Fase de captura: o OK que atende o pedido não pode também dar play/pausa.
+  function atenderPedido(ev) {
+    if (!pedirTelaCheia) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    mostrarAviso(false);
+    entrarTelaCheia();
+  }
+  document.addEventListener('keydown', atenderPedido, true);
+  document.addEventListener('pointerdown', atenderPedido, true);
+  document.addEventListener('fullscreenchange', function () { if (emTelaCheia()) mostrarAviso(false); });
+
   function executar(c) {
     ultimo = Math.max(ultimo, c.id);
+    if (c.acao === 'telacheia') { telaCheiaRemota(); return; }
     if (c.acao === 'carregar' && c.dados) window.Cronometro.carregar(c.dados);
     else if (c.acao === 'desconectar') mostrarAcademia(null);
     else window.Cronometro.acao(c.acao, c.dados && c.dados.lado ? c.dados.lado : c.dados);
@@ -190,16 +228,23 @@
     });
   }
 
+  function estadoComTela() {
+    var e = window.Cronometro.estado();
+    if (e) e.tela_cheia = emTelaCheia();
+    return e;
+  }
+
   function sincronizar() {
     post('/tv/sincronizar', {
       codigo: sess.codigo, token: sess.token, depois: ultimo,
-      estado: window.Cronometro.estado(), academia_id: academia ? academia.id : null
+      estado: estadoComTela(), academia_id: academia ? academia.id : null
     }).then(function (d) {
       online(true);
       if (Object.prototype.hasOwnProperty.call(d, 'academia')) mostrarAcademia(d.academia);
-      (d.comandos || []).forEach(executar);
+      var comandos = d.comandos || [];
+      comandos.forEach(executar);
       atualizarCapa();
-      agendar();
+      agendar(comandos.length ? DEPOIS_DE_COMANDO : 0);
     }).catch(function (e) {
       if (e && e.expirada) { guardado = {}; abrir(); return; }
       online(false);

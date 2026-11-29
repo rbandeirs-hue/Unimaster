@@ -33,7 +33,9 @@
   .ct-tv__linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; opacity: .85; margin-top: .4rem;
                   flex-wrap: wrap; }
   .ct-botoes { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: .6rem; margin-top: .9rem; }
-  .ct-botoes--2 { grid-template-columns: repeat(4, 1fr); margin-top: .6rem; }
+  .ct-botoes--2 { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); margin-top: .6rem; }
+  .ct-botoes--2 .ct-b { flex-direction: column; gap: .15rem; font-size: 1.25rem; padding: .3rem 0; }
+  .ct-botoes--2 .ct-b span { font-size: .72rem; }
   .ct-b { appearance: none; border: 1px solid var(--sh-line, #e5e7eb); border-radius: 14px; background: var(--sh-surface, #fff);
           color: var(--sh-ink, #111); min-height: 64px; font-size: 1.5rem; display: flex; align-items: center; justify-content: center;
           gap: .4rem; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -151,6 +153,7 @@
       <button type="button" class="ct-b" data-acao="reiniciar"><i class="bi bi-arrow-counterclockwise"></i><span>Recomeçar</span></button>
       <button type="button" class="ct-b" data-acao="som" id="ctSom"><i class="bi bi-volume-up-fill"></i><span>Som</span></button>
       <button type="button" class="ct-b" data-acao="estilo" title="Barra, anel ou tela enchendo"><i class="bi bi-circle-half"></i><span>Estilo</span></button>
+      <button type="button" class="ct-b" data-acao="telacheia" id="ctTela" title="A TV entra ou sai da tela cheia"><i class="bi bi-arrows-fullscreen"></i><span>Tela cheia</span></button>
     </div>
     </div>
     <div class="ct-musica" id="ctMusica"{% if not listas %} hidden{% endif %}>
@@ -198,17 +201,6 @@
       </div>
       {% endfor %}
     </div>
-    <h2 style="margin-top:1rem">Luta com placar</h2>
-    <form class="ct-rapido" id="ctLutaForm">
-      <label>Tempo <input class="u-campo__controle" name="tempo" value="4:00" inputmode="numeric" required></label>
-      <label style="grid-column: span 2">Golden Score
-        <select class="u-campo__controle" name="golden"><option value="1">No empate</option><option value="0">Sem (empate termina)</option></select></label>
-      <label style="grid-column: 1 / -1">Branco <input class="u-campo__controle" name="branco" list="ctAlunos" maxlength="40" placeholder="Nome (opcional)"></label>
-      <label style="grid-column: 1 / -1">Azul <input class="u-campo__controle" name="azul" list="ctAlunos" maxlength="40" placeholder="Nome (opcional)"></label>
-      <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-send"></i> Mandar luta para a TV</button>
-    </form>
-    <datalist id="ctAlunos">{% for n in alunos %}<option value="{{ n }}">{% endfor %}</datalist>
-
     <h2 style="margin-top:1rem">Timer rápido</h2>
     <form class="ct-rapido" id="ctRapido">
       <label>Tempo <input class="u-campo__controle" name="tempo" placeholder="4:00" inputmode="numeric" required></label>
@@ -238,7 +230,7 @@
       .then(function (res) {
         if (!res.ok) aviso.textContent = res.j.erro || 'Não foi possível mandar o comando.';
         else if (res.j.modelo) aviso.textContent = '"' + res.j.modelo + '" enviado. Aperte ▶ para começar.';
-        setTimeout(atualizar, 400);
+        setTimeout(atualizar, 250);
         return res;
       })
       .catch(function () { aviso.textContent = 'Sem conexão. Tente de novo.'; });
@@ -248,16 +240,11 @@
     b.addEventListener('click', function () {
       var p = b.getAttribute('data-pergunta');
       if (p && !window.confirm(p)) return;
+      if (b.getAttribute('data-acao') === 'alternar') alternarJa();
       var d = { acao: b.getAttribute('data-acao') };
       if (b.getAttribute('data-lado')) d.lado = b.getAttribute('data-lado');
       enviar(d);
     });
-  });
-  $('ctLutaForm').addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var f = ev.target;
-    enviar({ acao: 'carregar', chave: 'luta', tempo: f.tempo.value, golden: f.golden.value,
-             branco: f.branco.value, azul: f.azul.value });
   });
   document.querySelectorAll('.js-ct-carregar').forEach(function (b) {
     b.addEventListener('click', function () { enviar({ acao: 'carregar', chave: b.getAttribute('data-chave') }); });
@@ -283,6 +270,50 @@
       ? (e.vencedor === 'empate' ? 'Empate' : 'Vence ' + e[e.vencedor].nome + ' · ' + e.motivo)
       : (e.osaekomi ? 'Osaekomi ' + (e.osaekomi.lado === 'branco' ? e.branco.nome : e.azul.nome) + ': ' + e.osaekomi.seg + ' s' : '');
     $('ctHajime').textContent = e.rodando ? 'Matte' : 'Hajime';
+  }
+
+  // ------------------------------------------------------------ relógio local
+  // A TV manda o tempo em ms e o servidor diz há quanto tempo isso foi lido
+  // (idade_ms). Daqui o celular conta sozinho, a cada décimo de segundo, sem
+  // esperar a próxima consulta: o relógio do celular anda junto com o da TV.
+  var ultimo = null, base = 0, segurarAte = 0;
+  function relogioMs(r, desde) {
+    if (!ultimo || !r) return null;
+    var ms = r.ms;
+    if (ultimo.rodando && !ultimo.terminado && !ultimo.vencedor) ms += (r.sentido || -1) * (performance.now() - (desde || base));
+    return Math.max(0, ms);
+  }
+  function fmtMs(ms, sentido) {
+    var s = sentido > 0 ? Math.floor(ms / 1000) : Math.ceil(ms / 1000);
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = ('0' + s % 60).slice(-2);
+    return h ? h + ':' + ('0' + m).slice(-2) + ':' + ss : m + ':' + ss;
+  }
+  function tiquetaque() {
+    if (!ultimo || !ultimo.relogio) return;
+    var t = fmtMs(relogioMs(ultimo.relogio), ultimo.relogio.sentido);
+    if (ultimo.luta) {
+      $('ctLutaTempo').textContent = t;
+      if (ultimo.osaekomi && ultimo.osaekomi.ms != null && !ultimo.vencedor) {
+        var seg = Math.floor(relogioMs({ ms: ultimo.osaekomi.ms, sentido: 1 }) / 1000);
+        var nome = ultimo.osaekomi.lado === 'branco' ? ultimo.branco.nome : ultimo.azul.nome;
+        $('ctLutaExtra').textContent = 'Osaekomi ' + nome + ': ' + seg + ' s';
+      }
+    } else {
+      $('ctTempo').textContent = t;
+      if (ultimo.falta_ms != null) $('ctFalta').textContent = 'Faltam ' + fmtMs(relogioMs({ ms: ultimo.falta_ms, sentido: -1 }), -1);
+    }
+  }
+  setInterval(tiquetaque, 100);
+  // Play/pausa responde na hora no celular; a TV confirma na próxima consulta.
+  function alternarJa() {
+    if (!ultimo || !ultimo.relogio || ultimo.terminado) return;
+    ultimo.relogio = { ms: relogioMs(ultimo.relogio), sentido: ultimo.relogio.sentido };
+    if (ultimo.falta_ms != null) ultimo.falta_ms = relogioMs({ ms: ultimo.falta_ms, sentido: -1 });
+    base = performance.now();
+    ultimo.rodando = !ultimo.rodando;
+    segurarAte = base + 1200;
+    $('ctPlay').innerHTML = ultimo.rodando ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
+    if (ultimo.luta) $('ctHajime').textContent = ultimo.rodando ? 'Matte' : 'Hajime';
   }
 
   var FASES = ['is-preparacao', 'is-trabalho', 'is-descanso', 'is-final', 'is-pausado', 'is-fim'];
@@ -321,6 +352,9 @@
     $('ctFalta').textContent = e ? e.falta : '';
     $('ctProximo').textContent = e ? e.proximo : '';
     $('ctPlay').innerHTML = e && e.rodando ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
+    $('ctTela').innerHTML = e && e.tela_cheia
+      ? '<i class="bi bi-fullscreen-exit"></i><span>Sair da tela cheia</span>'
+      : '<i class="bi bi-arrows-fullscreen"></i><span>Tela cheia</span>';
     $('ctSom').innerHTML = (e && e.mudo ? '<i class="bi bi-volume-mute-fill"></i>' : '<i class="bi bi-volume-up-fill"></i>') + '<span>Som</span>';
   }
 
@@ -335,8 +369,17 @@
       .then(function (d) {
         status.textContent = d.ativa ? 'TV conectada' : 'A TV não responde — confira se a página /tv está aberta';
         status.className = 'ct-status ' + (d.ativa ? 'is-on' : 'is-off');
-        mostrar(d.estado);
-        timer = setTimeout(atualizar, document.hidden ? 5000 : 1000);
+        var e = d.estado;
+        // Logo depois de um play/pausa daqui, um estado antigo da TV (de antes
+        // do comando chegar) não pode desfazer o que o celular já mostrou.
+        var antigo = e && ultimo && performance.now() < segurarAte && !!e.rodando !== !!ultimo.rodando;
+        if (!antigo) {
+          ultimo = e;
+          base = performance.now() - (d.idade_ms || 0);
+          mostrar(e);
+          tiquetaque();
+        }
+        timer = setTimeout(atualizar, document.hidden ? 5000 : 500);
       })
       .catch(function () {
         status.textContent = 'Sem conexão';

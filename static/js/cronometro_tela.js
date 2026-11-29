@@ -487,7 +487,11 @@
         modelo: C.nome || '', etapa: el.etapa.textContent, tempo: el.tempo.textContent,
         round: el.round.textContent, proximo: el.proximo.textContent, falta: el.falta.textContent,
         rodando: rodando, terminado: terminado, fase: cls.replace('is-', ''),
-        mudo: mudo, progressivo: PROGRESSIVO, etapa_idx: e ? idx : null, musica: musica.estado()
+        mudo: mudo, progressivo: PROGRESSIVO, etapa_idx: e ? idx : null, musica: musica.estado(),
+        // Para o celular contar sozinho entre uma consulta e outra (sentido -1 regressivo, +1 progressivo).
+        relogio: PROGRESSIVO ? { ms: Math.round(decorrido()), sentido: 1 }
+          : { ms: terminado ? 0 : Math.round(restante()), sentido: -1 },
+        falta_ms: PROGRESSIVO || terminado ? null : Math.round(restante() + SEQ.slice(idx + 1).reduce(function (t, x) { return t + x.seg * 1000; }, 0))
       };
     }
 

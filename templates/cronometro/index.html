@@ -61,6 +61,9 @@
   .cr-chave input:checked + b { background: var(--sh-red, #e4001b); }
   .cr-chave input:checked + b::after { transform: translateX(18px); }
   .cr-chave input:focus-visible + b { outline: 2px solid var(--sh-red, #e4001b); outline-offset: 2px; }
+  /* Timer rápido sozinho na linha: os três campos lado a lado. */
+  #crRapido { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+  #crRapido .cr-cfg__rodape { grid-column: 1 / -1; }
   .cr-cfg__rodape { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem;
                     padding-top: .9rem; border-top: 1px solid var(--sh-line, #e6e4e0); }
   .cr-resumo { font-size: .88rem; color: var(--sh-ink-soft, #6b6862); }
@@ -253,9 +256,7 @@
   <div class="cr-timer__resumo">{{ c.resumo }}</div>
   <div class="cr-timer__acoes">
     <a class="cr-timer__iniciar js-cr-iniciar" target="_blank" rel="noopener" href="{{ url }}"><i class="bi bi-play-fill" aria-hidden="true"></i> Iniciar</a>
-    {% if c.pronto and c.modo == 'luta' %}
-    <a class="cr-timer__icone" href="#luta" title="Escolher tempo e nomes" aria-label="Ajustar {{ c.nome }}"><i class="bi bi-gear"></i></a>
-    {% elif c.pronto and c.modo != 'progressivo' %}
+    {% if c.pronto and c.modo != 'progressivo' %}
     <button type="button" class="cr-timer__icone js-cr-base" data-config='{{ c.config|tojson|forceescape }}'
             title="Copiar para o editor e ajustar tempos ou rounds" aria-label="Ajustar {{ c.nome }}"><i class="bi bi-gear"></i></button>
     {% elif not c.pronto %}
@@ -290,50 +291,7 @@
   {% if not salvos %}<p class="cr-nota" style="margin:.6rem 0 0">Engrenagem num modelo pronto copia para o editor lá embaixo, para você ajustar e salvar como da academia.</p>{% endif %}
 </section>
 
-<div class="cr-duas cr-secao">
-<section class="lst-quadro cr-cfg" id="luta">
-  <div class="cr-cfg__cab">
-    <div>
-      <h2 class="cr-cfg__titulo"><i class="bi bi-trophy" aria-hidden="true"></i> Luta com placar</h2>
-      <p class="cr-cfg__sub">Waza-ari, ippon, shidos e osaekomi pelas regras da IJF. Só para o treino: nada vai para as competições.</p>
-    </div>
-  </div>
-  <form method="GET" target="_blank" action="{{ url_for('cronometro.tela', chave='luta') }}">
-    <input type="hidden" name="academia_id" value="{{ academia_id }}">
-    <div class="cr-campo">
-      <span class="cr-rotulo" id="crLutaTempoRot">Tempo de luta</span>
-      <div class="cr-campo__linha" role="group" aria-labelledby="crLutaTempoRot">
-        {% for t in ('2:00', '3:00', '4:00', '5:00') %}<button type="button" class="cr-chip" data-alvo="crLutaTempo" data-valor="{{ t }}">{{ t }}</button>{% endfor %}
-        <input class="u-campo__controle cr-tempo-in" id="crLutaTempo" name="tempo" value="4:00" inputmode="numeric" required aria-label="Tempo de luta">
-      </div>
-    </div>
-    <div class="cr-vs">
-      <label class="cr-vs__lado cr-vs__lado--branco"><span>Branco</span>
-        <input name="branco" list="crAlunos" maxlength="40" placeholder="Nome do atleta"></label>
-      <span class="cr-vs__x" aria-hidden="true">×</span>
-      <label class="cr-vs__lado cr-vs__lado--azul"><span>Azul</span>
-        <input name="azul" list="crAlunos" maxlength="40" placeholder="Nome do atleta"></label>
-    </div>
-    <datalist id="crAlunos">{% for n in alunos %}<option value="{{ n }}">{% endfor %}</datalist>
-    <label class="cr-chave"><input type="checkbox" name="golden" value="1" checked><b aria-hidden="true"></b> Golden Score no empate</label>
-    <input type="hidden" name="golden" value="0">
-    <details class="cr-atalhos">
-      <summary>Atalhos do teclado no placar</summary>
-      <ul class="cr-teclas">
-        <li><kbd class="cr-k">1</kbd>–<kbd class="cr-k">4</kbd> branco: waza-ari, ippon, shido, osaekomi</li>
-        <li><kbd class="cr-k">7</kbd>–<kbd class="cr-k">0</kbd> azul: waza-ari, ippon, shido, osaekomi</li>
-        <li><kbd class="cr-k">espaço</kbd> hajime / matte</li>
-        <li><kbd class="cr-k">T</kbd> toketa</li>
-        <li><kbd class="cr-k">U</kbd> desfazer</li>
-      </ul>
-    </details>
-    <div class="cr-cfg__rodape">
-      <span class="cr-resumo">Osaekomi: <b>10 s</b> waza-ari · <b>20 s</b> ippon</span>
-      <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-play-fill"></i> Abrir placar</button>
-    </div>
-  </form>
-</section>
-
+<div class="cr-secao">
 <section class="lst-quadro cr-cfg">
   <div class="cr-cfg__cab">
     <div>

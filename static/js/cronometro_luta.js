@@ -259,7 +259,8 @@
       return {
         luta: true, modelo: C.nome || 'Luta', rodando: rodando, golden: E.golden, esgotado: E.esgotado,
         tempo: $('ltRelogio').textContent, vencedor: E.vencedor, motivo: E.motivo,
-        osaekomi: osae ? { lado: osae.lado, seg: Math.floor(osaeSeg()) } : null,
+        osaekomi: osae ? { lado: osae.lado, seg: Math.floor(osaeSeg()), ms: Math.round(osaeSeg() * 1000) } : null,
+        relogio: E.golden ? { ms: Math.round(gsDecorrido()), sentido: 1 } : { ms: Math.round(restante()), sentido: -1 },
         branco: copia(E.lados.branco), azul: copia(E.lados.azul), mudo: kit.mudo()
       };
     }

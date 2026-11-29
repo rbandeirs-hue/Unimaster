@@ -17,6 +17,7 @@ Tabelas (criadas sob demanda):
 """
 import json
 import secrets
+import time
 
 # Sem 0/O, 1/I/L: o código é lido de longe e digitado no celular.
 ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -26,7 +27,7 @@ EXPIRA_SEM_PAREAR_MIN = 30
 EXPIRA_INATIVA_H = 24
 ACOES = {"alternar", "pular", "voltar", "mais30", "reiniciar", "som", "carregar", "desconectar",
          # música que toca junto com o timer
-         "musica", "musica_proxima", "musica_lista", "volume", "estilo",
+         "musica", "musica_proxima", "musica_lista", "volume", "estilo", "telacheia",
          # placar de treino (static/js/cronometro_luta.js)
          "wazaari", "ippon", "shido", "hansokumake", "osaekomi", "toketa", "desfazer", "nova"}
 # Comandos do placar que dizem de qual atleta é a marcação.
@@ -163,7 +164,13 @@ def ultimo_modelo(cur, codigo):
 
 def sincronizar(cur, s, depois, estado):
     """Consulta da TV: grava o que ela mostra e devolve os comandos novos."""
-    est = json.dumps(estado, ensure_ascii=False)[:2000] if isinstance(estado, dict) else None
+    est = None
+    if isinstance(estado, dict):
+        # Hora em que o servidor recebeu: o celular desconta a idade e conta
+        # o relógio sozinho a partir daí.
+        est = json.dumps(dict(estado, _em=int(time.time() * 1000)), ensure_ascii=False)
+        if len(est) > 8000:          # cortar no meio quebraria o JSON: melhor não gravar
+            est = None
     cur.execute("UPDATE cronometro_tv SET visto_em = NOW(), estado = COALESCE(%s, estado) WHERE codigo = %s",
                 (est, s["codigo"]))
     cur.execute("""SELECT id, acao, dados FROM cronometro_tv_comandos

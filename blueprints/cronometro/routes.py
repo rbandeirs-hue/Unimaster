@@ -121,7 +121,8 @@ def index():
                if m["config"].get("modo") not in ("luta", "progressivo")]
     return render_template(
         "cronometro/index.html", academia_id=aid, aba=aba,
-        prontos=[{"chave": k, "config": v, "resumo": crono.resumo(v)} for k, v in crono.PRONTOS.items()],
+        prontos=[{"chave": k, "config": v, "resumo": crono.resumo(v)} for k, v in crono.PRONTOS.items()
+                 if v.get("modo") not in crono.FORA_DAS_LISTAS],
         salvos=modelos, playlists=playlists, pl_edicao=pl_edicao, blocos=blocos,
         em_edicao=em_edicao, fmt_tempo=crono.fmt_tempo, alunos=alunos,
         cartoes=_cardapio(cur=None, aid=aid, modelos=modelos, playlists=playlists),
@@ -139,7 +140,8 @@ def _cardapio(cur, aid, modelos=None, playlists=None):
     out = [{"chave": k, "nome": v["nome"], "categoria": v.get("categoria") or "Livre", "tipo": crono.tipo_de(v),
             "resumo": crono.resumo_curto(v), "pronto": True, "modo": v.get("modo") or "rounds", "config": v}
            for k, v in sorted(crono.PRONTOS.items(),
-                              key=lambda kv: crono.CATEGORIAS.index(kv[1].get("categoria") or "Livre"))]
+                              key=lambda kv: crono.CATEGORIAS.index(kv[1].get("categoria") or "Livre"))
+           if v.get("modo") not in crono.FORA_DAS_LISTAS]
     for m in modelos:
         out.append({"chave": f"m{m['id']}", "id": m["id"], "nome": m["config"]["nome"], "categoria": "Da academia",
                     "tipo": crono.tipo_de(m["config"]), "resumo": crono.resumo_curto(m["config"]),
@@ -492,7 +494,8 @@ def controle_tv(codigo):
         conn.close()
     return render_template(
         "cronometro/controle.html", codigo=s["codigo"], academia_id=aid,
-        prontos=[{"chave": k, "config": v, "resumo": crono.resumo(v)} for k, v in crono.PRONTOS.items()],
+        prontos=[{"chave": k, "config": v, "resumo": crono.resumo(v)} for k, v in crono.PRONTOS.items()
+                 if v.get("modo") not in crono.FORA_DAS_LISTAS],
         salvos=salvos, playlists=playlists, alunos=alunos, listas=listas,
     )
 
@@ -513,7 +516,11 @@ def controle_estado(codigo):
         conn.commit()
     finally:
         conn.close()
-    return jsonify({"conectada": True, "ativa": remoto.tv_ativa(s), "estado": estado})
+    idade = None
+    if estado and estado.get("_em"):
+        import time
+        idade = max(0, int(time.time() * 1000) - int(estado["_em"]))
+    return jsonify({"conectada": True, "ativa": remoto.tv_ativa(s), "estado": estado, "idade_ms": idade})
 
 
 @bp_cronometro.route("/cronometro/controle/<codigo>/comando", methods=["POST"])
