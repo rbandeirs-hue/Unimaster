@@ -69,7 +69,7 @@
     ultimo = Math.max(ultimo, c.id);
     if (c.acao === 'carregar' && c.dados) window.Cronometro.carregar(c.dados);
     else if (c.acao === 'desconectar') mostrarAcademia(null);
-    else window.Cronometro.acao(c.acao);
+    else window.Cronometro.acao(c.acao, c.dados && c.dados.lado ? c.dados.lado : c.dados);
   }
 
   function abrir() {

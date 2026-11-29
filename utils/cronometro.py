@@ -5,9 +5,19 @@ uma preparação antes. Tipos:
   trabalho   o tempo de luta / exercício
   descanso   pausa entre etapas; não é tocada depois do último round
 Modo "progressivo" é o cronômetro livre, que conta para cima sem fim.
+Modo "luta" é o placar de treino (static/js/cronometro_luta.js): tempo de
+luta, waza-ari, ippon, shidos, osaekomi e Golden Score. Não tem relação com o
+placar de competição (eventos_competicoes / judo_lutas).
+
+Modo "playlist" é uma aula inteira: vários modelos de rounds tocados em
+sequência, sem parar entre eles. Guarda só as chaves dos blocos; na hora de
+abrir, `expandir_playlist` monta a lista de etapas (`sequencia`) que a tela toca.
 
 Os modelos prontos vivem aqui no código; os da academia ficam em
 `cronometro_modelos` (criada sob demanda), com o mesmo formato em JSON.
+A aparência da tela da TV (professor, cor, frases, fundo, som e música) fica
+em `cronometro_preferencias`, uma linha por academia; as músicas em
+`cronometro_musicas`, com o arquivo em static/uploads/cronometro/<academia>/.
 """
 import json
 import re
@@ -31,10 +41,15 @@ PRONTOS = {
         "etapas": [{"nome": "Uchikomi", "seg": 20, "tipo": "trabalho"},
                    {"nome": "Pausa", "seg": 10, "tipo": "descanso"}],
     },
+    "openmat": {
+        "nome": "Open Mat", "descricao": "6 rounds de 5 min, com 30 s para trocar de parceiro",
+        "preparacao": 10, "repeticoes": 6,
+        "etapas": [{"nome": "Open Mat", "seg": 300, "tipo": "trabalho"},
+                   {"nome": "Troca de parceiro", "seg": 30, "tipo": "descanso"}],
+    },
     "luta": {
-        "nome": "Luta", "descricao": "Uma luta de 4 min",
-        "preparacao": 10, "repeticoes": 1,
-        "etapas": [{"nome": "Luta", "seg": 240, "tipo": "trabalho"}],
+        "nome": "Luta com placar", "modo": "luta", "seg": 240, "golden": True,
+        "branco": "Branco", "azul": "Azul",
     },
     "circuito": {
         "nome": "Circuito", "descricao": "3 voltas: uchikomi, nage-komi e ne-waza",
@@ -94,10 +109,39 @@ def fmt_tempo(seg):
     return f"{seg // 60}:{seg % 60:02d}"
 
 
+LUTA_SEG_MIN, LUTA_SEG_MAX = 30, 20 * 60
+
+
+def normalizar_luta(cfg):
+    """Placar de treino: tempo, nomes e se empate vai para o Golden Score."""
+    seg = cfg.get("seg")
+    if isinstance(seg, str):
+        seg = ler_tempo(seg)
+    try:
+        seg = int(seg or 240)
+    except (TypeError, ValueError):
+        return None, "Tempo de luta inválido."
+    if not LUTA_SEG_MIN <= seg <= LUTA_SEG_MAX:
+        return None, "O tempo de luta vai de 30 segundos a 20 minutos."
+    golden = cfg.get("golden", True)
+    if isinstance(golden, str):
+        golden = golden.strip().lower() not in ("0", "false", "nao", "não", "")
+    return {
+        "nome": (str(cfg.get("nome") or "Luta com placar")).strip()[:80],
+        "modo": "luta", "seg": seg, "golden": bool(golden),
+        "branco": (str(cfg.get("branco") or "")).strip()[:40] or "Branco",
+        "azul": (str(cfg.get("azul") or "")).strip()[:40] or "Azul",
+    }, None
+
+
 def normalizar(cfg):
     """Valida e limpa um modelo. Devolve (modelo, erro)."""
     if not isinstance(cfg, dict):
         return None, "Modelo inválido."
+    if cfg.get("modo") == "luta":
+        return normalizar_luta(cfg)
+    if cfg.get("modo") == "playlist":
+        return normalizar_playlist(cfg)
     nome = (str(cfg.get("nome") or "")).strip()[:80]
     if not nome:
         return None, "Dê um nome ao modelo."
@@ -141,7 +185,9 @@ def normalizar(cfg):
 
 def duracao_total(cfg):
     """Segundos do treino inteiro (sem o descanso depois do último round)."""
-    if cfg.get("modo") == "progressivo":
+    if cfg.get("modo") == "playlist":
+        return sum(e["seg"] for e in cfg.get("sequencia") or []) or None
+    if cfg.get("modo") in ("progressivo", "luta"):
         return None
     etapas = cfg.get("etapas") or []
     total = int(cfg.get("preparacao") or 0)
@@ -155,6 +201,13 @@ def duracao_total(cfg):
 
 
 def resumo(cfg):
+    if cfg.get("modo") == "playlist":
+        nomes = " → ".join(cfg.get("blocos_nomes") or []) or "sem blocos"
+        total = duracao_total(cfg)
+        return nomes + (f" · {fmt_tempo(total)} no total" if total else "")
+    if cfg.get("modo") == "luta":
+        gs = "Golden Score no empate" if cfg.get("golden", True) else "empate sem Golden Score"
+        return f"{fmt_tempo(cfg.get('seg') or 240)} · waza-ari, ippon, shidos, osaekomi · {gs}"
     if cfg.get("modo") == "progressivo":
         return cfg.get("descricao") or "Conta para cima, sem limite"
     partes = " + ".join(f"{e['nome']} {fmt_tempo(e['seg'])}" for e in cfg["etapas"])
@@ -168,6 +221,183 @@ def rapido(seg, repeticoes=1, descanso=0):
     if descanso:
         etapas.append({"nome": "Descanso", "seg": descanso, "tipo": "descanso"})
     return normalizar({"nome": "Timer rápido", "preparacao": 5, "repeticoes": repeticoes, "etapas": etapas})
+
+
+# ------------------------------------------------------------------ playlist
+PLAYLIST_BLOCOS_MAX = 10
+PLAYLIST_ETAPAS_MAX = 300       # cabe folgado no comando que vai para a TV
+
+
+def chave_valida_bloco(chave):
+    """Bloco de playlist: um pronto de rounds ou 'm<id>' da academia."""
+    chave = str(chave or "").strip()
+    if chave in PRONTOS:
+        return chave if PRONTOS[chave].get("modo") not in ("luta", "progressivo") else None
+    return chave if chave.startswith("m") and chave[1:].isdigit() else None
+
+
+def normalizar_playlist(cfg):
+    nome = (str(cfg.get("nome") or "")).strip()[:80]
+    if not nome:
+        return None, "Dê um nome à playlist."
+    blocos = [c for c in (chave_valida_bloco(b) for b in (cfg.get("blocos") or [])) if c]
+    if not blocos:
+        return None, "Inclua ao menos um bloco na playlist."
+    if len(blocos) > PLAYLIST_BLOCOS_MAX:
+        return None, f"No máximo {PLAYLIST_BLOCOS_MAX} blocos por playlist."
+    musica = (str(cfg.get("musica") or "")).strip()[:60]
+    return {"nome": nome, "modo": "playlist", "blocos": blocos, "musica": musica}, None
+
+
+def sequencia_de(cfg, bloco=None):
+    """Etapas de um modelo de rounds, na ordem em que tocam (a mesma conta
+    que static/js/cronometro_tela.js faz para um modelo sozinho)."""
+    etapas = cfg.get("etapas") or []
+    rep = int(cfg.get("repeticoes") or 1)
+    ultimo_trabalho = max((i for i, e in enumerate(etapas) if e["tipo"] == "trabalho"), default=-1)
+    rotulo = "Volta" if sum(1 for e in etapas if e["tipo"] == "trabalho") > 1 else "Round"
+    out = []
+    if int(cfg.get("preparacao") or 0) > 0:
+        out.append({"nome": "Prepare-se", "seg": int(cfg["preparacao"]), "tipo": "preparacao",
+                    "round": 0, "rounds": rep, "rotulo": rotulo, "bloco": bloco})
+    for r in range(1, rep + 1):
+        for i, e in enumerate(etapas):
+            if r == rep and i > ultimo_trabalho:
+                break
+            out.append({"nome": e["nome"], "seg": e["seg"], "tipo": e["tipo"],
+                        "round": r, "rounds": rep, "rotulo": rotulo, "bloco": bloco})
+    return out
+
+
+def expandir_playlist(cur, id_academia, cfg):
+    """Playlist guardada → o que a tela toca: `sequencia` com todos os blocos.
+    Bloco cujo modelo foi excluído é pulado."""
+    seq, nomes = [], []
+    for chave in cfg.get("blocos") or []:
+        if chave in PRONTOS:
+            b = PRONTOS[chave]
+        elif chave.startswith("m") and chave[1:].isdigit():
+            b = obter(cur, id_academia, int(chave[1:]))
+        else:
+            b = None
+        if not b or b.get("modo") in ("luta", "progressivo", "playlist"):
+            continue
+        # Entre um bloco e outro a preparação vira só um aviso curto do que vem.
+        prep = int(b.get("preparacao") or 0)
+        b = dict(b, preparacao=prep if not seq else min(prep or 10, 15))
+        nomes.append(b["nome"])
+        seq.extend(sequencia_de(b, len(nomes)))
+    if len(seq) > PLAYLIST_ETAPAS_MAX:
+        seq = seq[:PLAYLIST_ETAPAS_MAX]
+    return dict(cfg, sequencia=seq, blocos_nomes=nomes)
+
+
+# ------------------------------------------------------------------ tela da TV
+CORES = {"vermelho": "#e4001b", "verde": "#16a34a", "laranja": "#f97316", "roxo": "#7c3aed"}
+SONS = {"classico": "Bipe clássico", "gongo": "Gongo", "apito": "Apito"}
+QUANDO_MUSICA = {"trabalho": "Só no round (pausa no descanso)", "sempre": "O treino todo"}
+FRASES_MAX = 30
+PREF_PADRAO = {"professor": "", "cor": "vermelho", "frases": [], "fundo": "", "som": "classico",
+               "musica": {"lista": "", "quando": "trabalho", "abaixar": True, "aleatoria": True, "volume": 60}}
+
+MUSICA_EXT = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".ogg": "audio/ogg",
+              ".wav": "audio/wav"}
+MUSICA_MAX_MB = 15
+FUNDO_EXT = (".jpg", ".jpeg", ".png", ".webp")
+FUNDO_MAX_MB = 5
+
+_TABELAS_TV_OK = False
+
+
+def garantir_tabelas_tv(cur):
+    global _TABELAS_TV_OK
+    if _TABELAS_TV_OK:
+        return
+    cur.execute("""CREATE TABLE IF NOT EXISTS cronometro_preferencias (
+        id_academia INT NOT NULL PRIMARY KEY,
+        config TEXT NOT NULL,
+        atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS cronometro_musicas (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_academia INT NOT NULL,
+        lista VARCHAR(60) NOT NULL,
+        titulo VARCHAR(120) NOT NULL,
+        arquivo VARCHAR(80) NOT NULL,
+        criado_por INT NULL,
+        criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY ix_crmus_academia (id_academia, lista)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+    _TABELAS_TV_OK = True
+
+
+def normalizar_preferencias(dados, atual=None):
+    """Formulário (ou JSON guardado) → preferências limpas."""
+    p = json.loads(json.dumps(atual or PREF_PADRAO))
+    if "professor" in dados:
+        p["professor"] = (str(dados.get("professor") or "")).strip()[:80]
+    if dados.get("cor") in CORES:
+        p["cor"] = dados["cor"]
+    if "frases" in dados:
+        fr = dados.get("frases")
+        if isinstance(fr, str):
+            fr = fr.splitlines()
+        p["frases"] = [f.strip()[:120] for f in (fr or []) if f and f.strip()][:FRASES_MAX]
+    if dados.get("som") in SONS:
+        p["som"] = dados["som"]
+    m = dict(PREF_PADRAO["musica"], **(p.get("musica") or {}))
+    dm = dados.get("musica") if isinstance(dados.get("musica"), dict) else dados
+    if "musica_lista" in dm or "lista" in dm:
+        m["lista"] = (str(dm.get("musica_lista", dm.get("lista")) or "")).strip()[:60]
+    q = dm.get("musica_quando", dm.get("quando"))
+    if q in QUANDO_MUSICA:
+        m["quando"] = q
+    for campo in ("abaixar", "aleatoria"):
+        v = dm.get("musica_" + campo, dm.get(campo))
+        if v is not None:
+            m[campo] = v if isinstance(v, bool) else str(v).lower() in ("1", "true", "on", "sim")
+    try:
+        m["volume"] = max(0, min(100, int(dm.get("musica_volume", dm.get("volume", m["volume"])))))
+    except (TypeError, ValueError):
+        pass
+    p["musica"] = m
+    return p
+
+
+def preferencias(cur, id_academia):
+    garantir_tabelas_tv(cur)
+    cur.execute("SELECT config FROM cronometro_preferencias WHERE id_academia = %s", (id_academia,))
+    r = cur.fetchone()
+    try:
+        guardado = json.loads(r["config"]) if r else {}
+    except (TypeError, ValueError):
+        guardado = {}
+    p = json.loads(json.dumps(PREF_PADRAO))
+    p.update({k: v for k, v in guardado.items() if k in p and k != "musica"})
+    p["musica"].update(guardado.get("musica") or {})
+    return p
+
+
+def salvar_preferencias(cur, id_academia, p):
+    garantir_tabelas_tv(cur)
+    cur.execute("""INSERT INTO cronometro_preferencias (id_academia, config) VALUES (%s, %s)
+                   ON DUPLICATE KEY UPDATE config = VALUES(config)""",
+                (id_academia, json.dumps(p, ensure_ascii=False)))
+
+
+def listar_musicas(cur, id_academia):
+    garantir_tabelas_tv(cur)
+    cur.execute("""SELECT id, lista, titulo, arquivo FROM cronometro_musicas
+                   WHERE id_academia = %s ORDER BY lista, titulo, id""", (id_academia,))
+    return cur.fetchall()
+
+
+def listas_de_musica(musicas):
+    """{lista: [músicas]} na ordem alfabética das listas."""
+    out = {}
+    for m in musicas:
+        out.setdefault(m["lista"], []).append(m)
+    return out
 
 
 # ------------------------------------------------------------------ banco

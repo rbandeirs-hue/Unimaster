@@ -5,49 +5,78 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
 <title>{{ cfg.nome if cfg else 'TV' }} · Cronômetro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
 <style>
-  :root { --fundo: #0b0b0c; --tinta: #fff; --suave: rgba(255,255,255,.72); }
+  /* Visual do Unimaster: fundo preto, brilho na cor da fase atrás do tempo,
+     Poppins. --cr-cor é a cor da academia (Tela da TV no painel). */
+  :root { --fundo: #0b0b0c; --tinta: #fff; --suave: rgba(255,255,255,.72); --cr-cor: #e4001b;
+          --cr-cor-claro: #ff4d5e; --cr-brilho: rgba(228,0,27,.38); --cr-descanso: #3b82f6; --cr-prep: #f59e0b; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--tinta);
-               font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-  body { transition: background-color .35s ease; }
-  /* Cor de fundo por fase: dá para ler de longe sem enxergar os números. */
-  body.is-preparacao { --fundo: #6b3a06; }
-  body.is-trabalho   { --fundo: #0f5132; }
-  body.is-descanso   { --fundo: #173a7a; }
-  body.is-final      { --fundo: #8f1d1d; }
-  body.is-pausado    { --fundo: #2a2a2e; }
-  body.is-fim        { --fundo: #0b0b0c; }
+               font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  body { --glow: rgba(255,255,255,.06); --rotulo: var(--suave); }
+  body.is-preparacao { --glow: rgba(245,158,11,.34); --rotulo: #fcd34d; }
+  body.is-trabalho   { --glow: var(--cr-brilho); --rotulo: var(--cr-cor-claro); }
+  body.is-descanso   { --glow: rgba(37,99,235,.42); --rotulo: #93c5fd; }
+  body.is-final      { --glow: rgba(0,0,0,0); --rotulo: #fff; }
+  body.is-pausado    { --glow: rgba(255,255,255,.07); --rotulo: var(--suave); }
+  body.is-fim        { --glow: var(--cr-brilho); --rotulo: var(--cr-cor-claro); }
+  /* Últimos segundos: a tela inteira na cor da academia, dá para ver de longe. */
+  .cr-final { position: fixed; inset: 0; background: var(--cr-cor); opacity: 0; transition: opacity .3s; }
+  .cr-final::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.22); }
+  body.is-final .cr-final { opacity: 1; }
   body.is-final .cr-tempo { animation: cr-pulso 1s steps(1) infinite; }
-  @keyframes cr-pulso { 50% { opacity: .55; } }
-  @media (prefers-reduced-motion: reduce) { body.is-final .cr-tempo { animation: none; } body { transition: none; } }
+  @keyframes cr-pulso { 50% { opacity: .6; } }
+  @media (prefers-reduced-motion: reduce) { body.is-final .cr-tempo { animation: none; } .cr-final { transition: none; } }
+  .cr-fundo { position: fixed; inset: 0; background-size: cover; background-position: center; opacity: .28; }
+  .cr-fundo[hidden] { display: none; }
+  .cr-brilho { position: fixed; inset: 0; pointer-events: none; transition: background .5s ease;
+               background: radial-gradient(ellipse 55% 60% at 50% 45%, var(--glow) 0%, rgba(11,11,12,0) 70%); }
+  body.modo-luta .cr-fundo, body.modo-luta .cr-brilho, body.modo-luta .cr-final { display: none; }
 
   /* --cr-btn: um só tamanho de botão; o rodapé reserva o espaço da barra de
      controles para ela nunca cobrir o "Próximo" e o "Faltam". */
   :root { --cr-btn: clamp(40px, min(7vh, 11.5vw), 64px); }
   .cr { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto;
-        padding: max(2vh, 12px) max(3vw, 16px) calc(max(3vh, 16px) + var(--cr-btn) + 1.5rem); }
+        padding: max(3vh, 14px) max(3.5vw, 16px) calc(max(3vh, 16px) + var(--cr-btn) + 1.5rem); }
+  body.modo-tv .cr { padding-bottom: max(3.5vh, 16px); }
   .cr-topo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-width: 0; }
-  .cr-marca { display: flex; align-items: center; gap: .75rem; min-width: 0; }
-  .cr-marca img { height: clamp(32px, 6vh, 64px); width: auto; max-width: 30vw; object-fit: contain;
-                  background: #fff; border-radius: 8px; padding: 4px; }
-  .cr-marca span, .cr-modelo { font-size: clamp(.9rem, 2.4vh, 1.6rem); color: var(--suave); white-space: nowrap;
-                               overflow: hidden; text-overflow: ellipsis; }
-  .cr-modelo { text-align: right; }
+  .cr-marca { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+  .cr-marca img { height: clamp(32px, 6.5vh, 68px); width: auto; max-width: 30vw; object-fit: contain;
+                  background: #fff; border-radius: 10px; padding: 4px; }
+  .cr-marca__txt { display: flex; flex-direction: column; min-width: 0; }
+  .cr-marca__txt span { font-size: clamp(.95rem, 2.5vh, 1.7rem); font-weight: 700; }
+  .cr-marca__txt small { font-size: clamp(.75rem, 1.8vh, 1.2rem); color: rgba(255,255,255,.62); }
+  .cr-marca__txt span, .cr-marca__txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cr-musica { display: inline-flex; align-items: center; gap: .55rem; max-width: 42vw; padding: .45em 1em; border-radius: 99px;
+               background: rgba(255,255,255,.09); color: rgba(255,255,255,.85); font-size: clamp(.75rem, 1.8vh, 1.15rem); }
+  .cr-musica span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cr-musica[hidden] { display: none; }
 
-  .cr-centro { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; text-align: center; }
-  .cr-etapa { font-size: clamp(1.4rem, 7vh, 5rem); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; line-height: 1.05;
-              max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cr-tempo { font-size: min(34vw, 52vh); font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums;
-              letter-spacing: -.02em; margin: .5vh 0; }
-  .cr-round { font-size: clamp(1rem, 4vh, 2.6rem); font-weight: 700; color: var(--suave); }
+  .cr-centro { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; text-align: center;
+               gap: .4vh; }
+  .cr-rotulo { font-size: clamp(.9rem, 3.2vh, 2.2rem); font-weight: 600; letter-spacing: .38em; text-transform: uppercase;
+               color: var(--rotulo); line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+               padding-left: .38em; }
+  .cr-rotulo #crRound:not(:empty)::after { content: " · "; }
+  .cr-tempo { font-size: min(32vw, 46vh); font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums;
+              letter-spacing: -.03em; }
+  .cr-proximo { font-size: clamp(1rem, 3.4vh, 2.3rem); color: var(--suave); min-height: 1.3em; }
+  .cr-proximo b { color: var(--tinta); font-weight: 600; }
+  .cr-frase { font-size: clamp(1.1rem, 4.4vh, 3rem); font-weight: 600; font-style: italic; max-width: 90%; min-height: 0; }
+  .cr-frase:empty { display: none; }
 
-  .cr-rodape { display: grid; gap: 1vh; }
-  .cr-proximo { display: flex; justify-content: space-between; gap: 1rem; font-size: clamp(.95rem, 3vh, 2rem); color: var(--suave); }
-  .cr-proximo b { color: var(--tinta); font-weight: 700; }
-  .cr-barra { height: clamp(6px, 1.2vh, 14px); background: rgba(255,255,255,.18); border-radius: 99px; overflow: hidden; }
-  .cr-barra i { display: block; height: 100%; width: 0; background: rgba(255,255,255,.9); }
+  .cr-rodape { display: grid; gap: 1.4vh; }
+  .cr-segs { display: flex; gap: clamp(2px, .4vw, 6px); height: clamp(6px, 1.1vh, 12px); }
+  .cr-segs[hidden] { display: none; }
+  .cr-segs i { display: block; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; min-width: 2px; }
+  .cr-segs i.is-feito { background: var(--cor); }
+  .cr-segs i b { display: block; height: 100%; width: 0; background: var(--cor); }
+  .cr-linha { display: flex; justify-content: space-between; gap: 1rem; font-size: clamp(.8rem, 2.2vh, 1.4rem); color: rgba(255,255,255,.6); }
+  .cr-linha span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cr-linha b { color: #fff; }
 
   .cr-controles { position: fixed; left: 50%; bottom: max(3vh, 16px); transform: translateX(-50%);
                   display: flex; gap: clamp(.25rem, 1vw, .5rem); padding: clamp(.3rem, 1vw, .5rem);
@@ -63,6 +92,87 @@
   .cr-dica { position: fixed; inset: auto 16px calc(max(3vh, 16px) + var(--cr-btn) + 4.5rem); text-align: center;
              font-size: clamp(.85rem, 2.2vh, 1.3rem); color: var(--suave); transition: opacity .3s; }
   .cr-dica.is-oculto { opacity: 0; }
+  /* ---------------------------------------------- placar de treino */
+  .lt { display: none; }
+  body.modo-luta .cr, body.modo-luta .cr-controles, body.modo-luta .cr-dica { display: none; }
+  body.modo-luta { --fundo: #0b0b0c; }
+  body.modo-luta .lt { position: fixed; inset: 0; display: grid; gap: 1vh;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .62fr); grid-template-rows: 1fr 1fr auto;
+    grid-template-areas: "branco centro" "azul centro" "barra barra"; padding: 1.2vh 1.2vw; }
+  .lt-lado { border-radius: 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto;
+             grid-template-areas: "info placar" "botoes botoes"; align-items: center; padding: 1.5vh 2vw; gap: .5vh 1.5vw;
+             transition: box-shadow .2s; min-height: 0; }
+  .lt-lado--branco { grid-area: branco; background: #f4f4f2; color: #111; }
+  .lt-lado--azul { grid-area: azul; background: #1d4ed8; color: #fff; }
+  .lt-lado.is-vencedor { box-shadow: inset 0 0 0 .8vh #facc15; }
+  .lt-lado.is-osae { box-shadow: inset 0 0 0 .5vh #22c55e; }
+  .lt-info { grid-area: info; min-width: 0; }
+  /* Nome completo em até duas linhas: aluno se reconhece pelo sobrenome. */
+  .lt-nome { font-size: clamp(1.3rem, 6vh, 4.6rem); font-weight: 800; line-height: 1.05; overflow: hidden;
+             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .lt-shidos { display: flex; gap: .8vw; margin-top: 1.4vh; min-height: clamp(26px, 7vh, 80px); }
+  .lt-cartao { display: block; width: clamp(18px, 3.6vh, 48px); height: clamp(26px, 6.5vh, 80px); border-radius: 4px;
+               background: #facc15; box-shadow: 0 0 0 2px rgba(0,0,0,.15); }
+  .lt-cartao--hm { background: #dc2626; }
+  .lt-placar { grid-area: placar; text-align: center; }
+  .lt-pontos { font-size: clamp(3rem, 24vh, 15rem); font-weight: 800; line-height: .9; font-variant-numeric: tabular-nums; }
+  .lt-pontos.is-ippon { font-size: clamp(2.4rem, 15vh, 10rem); letter-spacing: .02em; }
+  .lt-pontos-rotulo { font-size: clamp(.8rem, 2.4vh, 1.4rem); opacity: .7; min-height: 1.3em; }
+  .lt-botoes { grid-area: botoes; display: flex; flex-wrap: wrap; gap: .5rem; }
+  .lt-botoes button, .lt-barra button:not(.cr-btn) { appearance: none; border: 0; border-radius: 10px; cursor: pointer;
+    font: inherit; font-weight: 700; padding: clamp(.45rem, 1.3vh, .8rem) clamp(.7rem, 1.4vw, 1.2rem);
+    font-size: clamp(.85rem, 2vh, 1.15rem); background: rgba(0,0,0,.08); color: inherit; }
+  .lt-lado--azul .lt-botoes button { background: rgba(255,255,255,.16); }
+  .lt-botoes button:hover, .lt-botoes button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .lt-b-hm { opacity: .7; }
+  .lt-centro { grid-area: centro; border-radius: 14px; background: #161618; display: flex; flex-direction: column;
+               align-items: center; justify-content: center; text-align: center; padding: 2vh 1.5vw; gap: 2vh; min-width: 0; }
+  .lt-rotulo { font-size: clamp(1rem, 4vh, 2.6rem); font-weight: 800; color: #facc15; text-transform: uppercase;
+               letter-spacing: .05em; min-height: 1.2em; }
+  .lt-relogio { font-size: min(17vw, 26vh); font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums; }
+  body.lt-golden .lt-relogio { color: #facc15; }
+  body.modo-luta:not(.lt-rodando) .lt-relogio { opacity: .75; }
+  .lt-osae { width: 100%; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: .3rem 1rem; }
+  .lt-osae[hidden] { display: none; }
+  .lt-osae span { font-size: clamp(.9rem, 3vh, 2rem); font-weight: 700; text-align: left; }
+  .lt-osae b { font-size: clamp(2rem, 11vh, 7rem); text-align: right; font-variant-numeric: tabular-nums; line-height: 1; }
+  .lt-osae--branco b { color: #f4f4f2; } .lt-osae--azul b { color: #60a5fa; }
+  .lt-osae__barra { grid-column: 1 / -1; position: relative; height: 1.4vh; min-height: 8px; border-radius: 99px;
+                    background: rgba(255,255,255,.15); overflow: hidden; }
+  .lt-osae__barra i { display: block; height: 100%; width: 0; background: #22c55e; }
+  .lt-osae__barra em { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.7); }
+  .lt-vencedor { font-size: clamp(1rem, 4vh, 2.4rem); font-weight: 800; background: #facc15; color: #111;
+                 border-radius: 10px; padding: 1vh 1.2vw; }
+  .lt-vencedor[hidden] { display: none; }
+  .lt-barra { grid-area: barra; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+  .lt-barra button:not(.cr-btn) { background: rgba(255,255,255,.14); color: #fff; }
+  .lt-barra .lt-b-play { background: #fff; color: #111; min-width: 9rem; }
+  .lt-barra button:disabled { opacity: .35; cursor: default; }
+  .lt-barra .cr-btn { width: auto; height: auto; padding: 0 .9rem; font-size: 1.1rem; }
+  /* Na TV comandada pelo celular, só o placar: os botões ficam no celular. */
+  body.modo-tv .lt-botoes, body.modo-tv .lt-barra { display: none; }
+  body.modo-tv.modo-luta .lt { grid-template-rows: 1fr 1fr; grid-template-areas: "branco centro" "azul centro"; }
+  @media (max-width: 760px) {
+    body.modo-luta .lt { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto;
+      grid-template-areas: "branco" "centro" "azul" "barra"; overflow-y: auto; align-content: start; padding: 8px; gap: 8px; }
+    .lt-lado { min-height: auto; padding: 10px 12px; gap: 6px 10px; }
+    .lt-nome { font-size: 1.35rem; }
+    .lt-shidos { margin-top: 6px; min-height: 26px; gap: 6px; }
+    .lt-cartao { width: 18px; height: 26px; }
+    .lt-pontos { font-size: 4.2rem; }
+    .lt-pontos.is-ippon { font-size: 2.4rem; }
+    .lt-pontos-rotulo { font-size: .75rem; }
+    .lt-botoes { gap: 6px; }
+    .lt-botoes button { flex: 1 1 auto; padding: .55rem .4rem; font-size: .85rem; }
+    .lt-centro { padding: 10px; gap: 6px; }
+    .lt-rotulo { font-size: 1rem; }
+    .lt-relogio { font-size: 20vw; }
+    .lt-osae b { font-size: 2.6rem; }
+    .lt-barra { gap: 6px; }
+    .lt-barra button:not(.cr-btn) { padding: .6rem .7rem; font-size: .9rem; }
+    .lt-barra .lt-b-play { min-width: 6.5rem; }
+  }
+
   /* TV comandada pelo celular */
   .tv-capa { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
              background: #0b0b0c; padding: 4vh 5vw; }
@@ -80,33 +190,87 @@
   .tv-qr svg { display: block; width: min(40vh, 34vw); height: auto; }
   .tv-som { margin-top: 5vh !important; font-size: clamp(.9rem, 2.4vh, 1.4rem) !important; }
   .tv-som[hidden] { display: none; }
+  .tv-teclas { list-style: none; margin: 4vh 0 0; padding: 1.6vh 2vw; border-radius: 16px; background: rgba(255,255,255,.06);
+               display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 3vw; font-size: clamp(.8rem, 2.2vh, 1.3rem);
+               color: rgba(255,255,255,.75); }
+  .tv-teclas b { color: #fff; }
   .tv-status { position: fixed; top: 0; left: 0; right: 0; z-index: 6; margin: 0; padding: .5rem 1rem; text-align: center;
                background: #8f1d1d; color: #fff; font-size: clamp(.85rem, 2vh, 1.2rem); }
   .tv-status[hidden] { display: none; }
   @media (max-width: 760px) { .tv-parear { flex-direction: column; text-align: center; gap: 3vh; } .tv-qr svg { width: min(60vw, 30vh); } }
-  @media (max-width: 560px) { .cr-proximo { flex-direction: column; gap: .2rem; } .cr-modelo { display: none; } }
+  @media (max-width: 560px) { .cr-musica { display: none; } .cr-rotulo { letter-spacing: .2em; } }
 </style>
 </head>
-<body class="is-pausado">
+<body class="is-pausado{% if modo_tv %} modo-tv{% endif %}">
+<div class="cr-fundo" id="crFundo" hidden></div>
+<div class="cr-brilho" aria-hidden="true"></div>
+<div class="cr-final" aria-hidden="true"></div>
 <main class="cr" aria-label="Cronômetro de treino">
   <header class="cr-topo">
     <div class="cr-marca">
       <img id="crLogo" src="{{ logo_url or '' }}" alt=""{% if not logo_url %} hidden{% endif %}>
-      <span id="crAcademia">{{ academia_nome }}</span>
+      <div class="cr-marca__txt">
+        <span id="crAcademia">{{ academia_nome }}</span>
+        <small id="crProfessor"></small>
+      </div>
     </div>
-    <div class="cr-modelo" id="crModelo">{{ cfg.nome if cfg else '' }}</div>
+    <div class="cr-musica" id="crMusica" hidden><i class="bi bi-music-note-beamed" aria-hidden="true"></i><span id="crMusicaTxt"></span></div>
   </header>
 
   <section class="cr-centro">
-    <div class="cr-etapa" id="crEtapa" aria-live="polite">Pronto</div>
+    <div class="cr-rotulo" aria-live="polite"><span id="crRound"></span><span id="crEtapa">Pronto</span></div>
     <div class="cr-tempo" id="crTempo" role="timer" aria-atomic="true">0:00</div>
-    <div class="cr-round" id="crRound"></div>
+    <div class="cr-proximo" id="crProximo"></div>
+    <div class="cr-frase" id="crFrase"></div>
   </section>
 
   <footer class="cr-rodape">
-    <div class="cr-proximo"><span id="crProximo"></span><span id="crFalta"></span></div>
-    <div class="cr-barra" aria-hidden="true"><i id="crBarra"></i></div>
+    <div class="cr-segs" id="crSegs" aria-hidden="true"></div>
+    <div class="cr-linha"><span id="crModelo">{{ cfg.nome if cfg else '' }}</span><span id="crFalta"></span></div>
   </footer>
+</main>
+
+{# Placar de treino (modo "luta"): static/js/cronometro_luta.js. Branco em cima,
+   azul embaixo, relógio à direita — como o placar oficial, para o aluno se
+   acostumar ao que vai ver em competição. #}
+<main class="lt" id="crLuta" aria-label="Placar de luta">
+  {% for lado, rot in (('branco', 'Branco'), ('azul', 'Azul')) %}
+  <section class="lt-lado lt-lado--{{ lado }}" id="ltLado_{{ lado }}">
+    <div class="lt-info">
+      <div class="lt-nome" id="ltNome_{{ lado }}">{{ rot }}</div>
+      <div class="lt-shidos" id="ltShidos_{{ lado }}" aria-label="0 shido"></div>
+    </div>
+    <div class="lt-placar">
+      <div class="lt-pontos" id="ltPontos_{{ lado }}">0</div>
+      <div class="lt-pontos-rotulo" id="ltRotuloPontos_{{ lado }}">waza-ari</div>
+    </div>
+    <div class="lt-botoes" role="group" aria-label="Marcar para {{ rot }}">
+      <button type="button" data-luta="wazaari" data-lado="{{ lado }}">Waza-ari</button>
+      <button type="button" data-luta="ippon" data-lado="{{ lado }}">Ippon</button>
+      <button type="button" data-luta="shido" data-lado="{{ lado }}">Shido</button>
+      <button type="button" data-luta="osaekomi" data-lado="{{ lado }}">Osaekomi</button>
+      <button type="button" data-luta="hansokumake" data-lado="{{ lado }}" class="lt-b-hm" title="Hansoku-make direto">HM</button>
+    </div>
+  </section>
+  {% endfor %}
+  <aside class="lt-centro">
+    <div class="lt-rotulo" id="ltRotulo"></div>
+    <div class="lt-relogio" id="ltRelogio" role="timer">4:00</div>
+    <div class="lt-osae" id="ltOsae" hidden>
+      <span>Osaekomi</span><b id="ltOsaeSeg">0</b>
+      <div class="lt-osae__barra"><i id="ltOsaeBarra"></i><em style="left:50%"></em></div>
+    </div>
+    <div class="lt-vencedor" id="ltVencedor" hidden></div>
+  </aside>
+  <nav class="lt-barra" aria-label="Controles da luta">
+    {% if voltar %}<a class="cr-btn" href="{{ voltar }}" title="Voltar" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>{% endif %}
+    <button type="button" class="lt-b-play" data-luta="alternar" id="ltPlay">Hajime</button>
+    <button type="button" data-luta="toketa" id="ltToketa" disabled>Toketa</button>
+    <button type="button" data-luta="desfazer" title="Desfazer a última marcação (U)"><i class="bi bi-arrow-counterclockwise"></i> Desfazer</button>
+    <button type="button" data-luta="nova" title="Nova luta (N)">Nova luta</button>
+    <button type="button" class="cr-btn" data-luta="som" title="Som (M)" aria-label="Som"><i class="bi bi-volume-up-fill"></i></button>
+    <button type="button" class="cr-btn" data-luta="telacheia" title="Tela cheia (F)" aria-label="Tela cheia"><i class="bi bi-arrows-fullscreen"></i></button>
+  </nav>
 </main>
 
 <p class="cr-dica" id="crDica">Toque em ▶ ou aperte espaço / OK para começar</p>
@@ -117,6 +281,7 @@
   <button class="cr-btn" type="button" data-acao="pular" title="Próxima etapa (→)" aria-label="Próxima etapa"><i class="bi bi-skip-end-fill"></i></button>
   <button class="cr-btn" type="button" data-acao="reiniciar" title="Recomeçar (R)" aria-label="Recomeçar"><i class="bi bi-arrow-counterclockwise"></i></button>
   <button class="cr-btn" type="button" data-acao="som" id="crSom" title="Som (M)" aria-label="Desligar som"><i class="bi bi-volume-up-fill"></i></button>
+  <button class="cr-btn" type="button" data-acao="musica" id="crBtnMusica" title="Música (↓)" aria-label="Música" hidden><i class="bi bi-music-note-beamed"></i></button>
   <button class="cr-btn" type="button" data-acao="telacheia" title="Tela cheia (F)" aria-label="Tela cheia"><i class="bi bi-arrows-fullscreen"></i></button>
 </nav>
 
@@ -140,13 +305,19 @@
       <p class="tv-suave">Código desta TV: <b id="tvCodigoPequeno"></b></p>
     </div>
     <p class="tv-som" id="tvSom">Aperte <b>OK</b> no controle da TV (ou toque na tela) uma vez para ligar o som.</p>
+    <ul class="tv-teclas" aria-label="Controle remoto da TV">
+      <li><b>OK</b> iniciar / pausar</li><li><b>← →</b> etapa anterior / próxima</li>
+      <li><b>↑</b> +30 s</li><li><b>↓</b> música liga / desliga</li><li><b>Voltar</b> sair</li>
+    </ul>
   </div>
 </section>
 <p class="tv-status" id="tvStatus" hidden>Sem conexão — o cronômetro continua; os comandos voltam quando a internet voltar.</p>
+<script src="{{ asset('js/cronometro_luta.js') }}"></script>
 <script src="{{ asset('js/cronometro_tela.js') }}"></script>
 <script src="{{ asset('js/cronometro_tv.js') }}"></script>
 {% else %}
 <script>window.CRONOMETRO = {{ cfg|tojson }};</script>
+<script src="{{ asset('js/cronometro_luta.js') }}"></script>
 <script src="{{ asset('js/cronometro_tela.js') }}"></script>
 {% endif %}
 </body>

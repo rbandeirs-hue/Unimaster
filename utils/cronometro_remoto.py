@@ -24,7 +24,14 @@ TAM_CODIGO = 6
 TV_ATIVA_SEG = 120              # sem consulta há mais que isso, a TV não pareia
 EXPIRA_SEM_PAREAR_MIN = 30
 EXPIRA_INATIVA_H = 24
-ACOES = {"alternar", "pular", "voltar", "mais30", "reiniciar", "som", "carregar", "desconectar"}
+ACOES = {"alternar", "pular", "voltar", "mais30", "reiniciar", "som", "carregar", "desconectar",
+         # música que toca junto com o timer
+         "musica", "musica_proxima", "musica_lista", "volume",
+         # placar de treino (static/js/cronometro_luta.js)
+         "wazaari", "ippon", "shido", "hansokumake", "osaekomi", "toketa", "desfazer", "nova"}
+# Comandos do placar que dizem de qual atleta é a marcação.
+ACOES_COM_LADO = {"wazaari", "ippon", "shido", "hansokumake", "osaekomi"}
+LADOS = ("branco", "azul")
 
 _TABELAS_OK = False
 

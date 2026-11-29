@@ -283,3 +283,44 @@ def test_codigo_errado_ou_tv_parada(tv):
     h = c.post("/cronometro/controle/parear", data={"codigo": d["codigo"], "academia_id": A},
                follow_redirects=True).get_data(as_text=True)
     assert "Código não encontrado" in h
+
+
+# ------------------------------------------------------------------ placar de treino
+def test_modelo_de_luta():
+    cfg, erro = crono.normalizar_luta({"seg": "3:00", "branco": "  Ana ", "azul": "", "golden": "0"})
+    assert erro is None
+    assert cfg == {"nome": "Luta com placar", "modo": "luta", "seg": 180, "golden": False,
+                   "branco": "Ana", "azul": "Azul"}
+    assert crono.normalizar_luta({"seg": "10"})[1]               # menos de 30 s
+    assert crono.normalizar_luta({"seg": "25:00"})[1]            # mais de 20 min
+    assert crono.duracao_total(crono.PRONTOS["luta"]) is None
+    assert "Golden Score" in crono.resumo(crono.PRONTOS["luta"])
+
+
+def test_abre_o_placar_com_os_nomes(cli):
+    c, conn, cur = cli
+    h = c.get(f"/cronometro/tela/luta?academia_id={A}&tempo=2:00&branco=Ana&azul=Bia&golden=1&golden=0").get_data(as_text=True)
+    cfg = json.loads(h.split("window.CRONOMETRO = ", 1)[1].split(";</script>", 1)[0])
+    assert cfg["modo"] == "luta" and cfg["seg"] == 120 and cfg["golden"] is True
+    assert (cfg["branco"], cfg["azul"]) == ("Ana", "Bia")
+    assert "cronometro_luta.js" in h and 'id="crLuta"' in h
+    r = c.get(f"/cronometro/tela/luta?academia_id={A}&tempo=5")
+    assert r.status_code == 302                                    # tempo curto demais volta com aviso
+    h = c.get(f"/cronometro?academia_id={A}").get_data(as_text=True)
+    assert "Luta com placar" in h and 'list="crAlunos"' in h
+
+
+def test_celular_comanda_o_placar(tv):
+    c, conn, cur, anon, d, codigos = tv
+    c.post("/cronometro/controle/parear", data={"codigo": d["codigo"], "academia_id": A})
+    url = f"/cronometro/controle/{d['codigo']}/comando"
+    r = c.post(url, data={"acao": "carregar", "chave": "luta", "tempo": "3:00", "branco": "Ana", "azul": "Bia"})
+    assert r.get_json()["modelo"] == "Luta com placar"
+    assert c.post(url, data={"acao": "wazaari"}).status_code == 400            # sem dizer o lado
+    assert c.post(url, data={"acao": "wazaari", "lado": "verde"}).status_code == 400
+    assert c.post(url, data={"acao": "wazaari", "lado": "azul"}).status_code == 200
+    assert c.post(url, data={"acao": "toketa"}).status_code == 200
+    st, j = _sync(anon, d)
+    cmds = [(x["acao"], (x["dados"] or {}).get("lado")) for x in j["comandos"]]
+    assert cmds == [("carregar", None), ("wazaari", "azul"), ("toketa", None)]
+    assert j["comandos"][0]["dados"]["seg"] == 180

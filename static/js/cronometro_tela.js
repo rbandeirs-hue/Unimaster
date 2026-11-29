@@ -8,6 +8,10 @@
  * window.Cronometro: carregar(cfg), acao(nome), estado(). A tela comum
  * carrega window.CRONOMETRO; a TV comandada pelo celular (cronometro_tv.js)
  * carrega o treino que chegar e repassa os comandos.
+ *
+ * cfg.tema traz a cara da academia (cor, professor, frases, fundo, som dos
+ * bipes) e a música que toca junto com o timer; cfg.sequencia, quando vem,
+ * é a aula inteira de uma playlist, já desdobrada pelo servidor.
  */
 (function () {
   'use strict';
@@ -27,17 +31,38 @@
     }
     if (audio && audio.state === 'suspended') audio.resume();
   }
-  function bipe(freq, dur, atraso) {
-    if (mudo || !audio) return;
-    var t = audio.currentTime + (atraso || 0);
+  // Som dos bipes escolhido na Tela da TV: bipe clássico, gongo ou apito.
+  var estiloSom = 'classico';
+  function tom(tipo, freq, dur, t, pico) {
     var o = audio.createOscillator(), g = audio.createGain();
-    o.type = 'square';
+    o.type = tipo;
     o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(pico, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(audio.destination);
     o.start(t); o.stop(t + dur + 0.02);
+    return o;
+  }
+  function bipe(freq, dur, atraso) {
+    if (mudo || !audio) return;
+    musica.abaixarPorUmInstante(dur + (atraso || 0));
+    var t = audio.currentTime + (atraso || 0);
+    if (estiloSom === 'gongo') {
+      // Parcial grave + inarmônicos, com cauda longa: soa como metal batido.
+      var base = freq / 3;
+      tom('sine', base, dur * 3 + 0.6, t, 0.35);
+      tom('sine', base * 2.76, dur * 2 + 0.3, t, 0.12);
+      tom('sine', base * 5.4, dur + 0.2, t, 0.05);
+    } else if (estiloSom === 'apito') {
+      var o = tom('triangle', freq * 1.6, dur, t, 0.3);
+      var lfo = audio.createOscillator(), lg = audio.createGain();
+      lfo.frequency.value = 28; lg.gain.value = 60;
+      lfo.connect(lg); lg.connect(o.frequency);
+      lfo.start(t); lfo.stop(t + dur + 0.02);
+    } else {
+      tom('square', freq, dur, t, 0.25);
+    }
   }
   var SOM = {
     contagem: function () { bipe(880, 0.15); },
@@ -46,6 +71,101 @@
     preparacao: function () { bipe(880, 0.3); },
     fim: function () { bipe(990, 0.35); bipe(990, 0.35, 0.45); bipe(1320, 0.9, 0.9); }
   };
+
+  // ------------------------------------------------------------ música
+  // Faixas da academia tocando junto com o timer. Toca só com o timer
+  // correndo; no modo "trabalho" pausa no descanso. Abaixa nos bipes e nos
+  // últimos segundos para o aviso não se perder.
+  var musica = (function () {
+    var player = new Audio(), faixas = [], i = 0, cfg = {}, ligada = true, vol = 0.6;
+    var abaixadaAte = 0, final = false, querTocar = false, erros = 0;
+    player.preload = 'auto';
+    try { ligada = localStorage.getItem('cronometro_musica') !== '0'; } catch (e) { /* sem storage */ }
+
+    function embaralhar(a) {
+      for (var k = a.length - 1; k > 0; k--) {
+        var j = Math.floor(Math.random() * (k + 1)), x = a[k]; a[k] = a[j]; a[j] = x;
+      }
+      return a;
+    }
+    function carregarFaixa() {
+      if (!faixas.length) return;
+      player.src = faixas[i].url;
+    }
+    function volumeAgora() {
+      var baixo = cfg.abaixar !== false && (final || performance.now() < abaixadaAte);
+      return Math.max(0, Math.min(1, vol * (baixo ? 0.25 : 1)));
+    }
+    function sync() {
+      var deve = ligada && querTocar && faixas.length > 0;
+      var v = volumeAgora();
+      if (Math.abs(player.volume - v) > 0.01) player.volume = v;
+      if (deve && player.paused) {
+        if (!player.src) carregarFaixa();
+        var pr = player.play();
+        if (pr && pr.catch) pr.catch(function () { /* sem gesto ainda: tenta no próximo tique */ });
+      } else if (!deve && !player.paused) {
+        player.pause();
+      }
+    }
+    function proxima() {
+      if (!faixas.length) return;
+      i = (i + 1) % faixas.length;
+      carregarFaixa();
+      sync();
+    }
+    player.addEventListener('ended', function () { erros = 0; proxima(); });
+    player.addEventListener('playing', function () { erros = 0; });
+    player.addEventListener('error', function () {
+      // Arquivo apagado ou corrompido: pula, sem ficar em laço se todos falharem.
+      if (++erros < faixas.length) proxima();
+    });
+
+    return {
+      configurar: function (m) {
+        m = m || {};
+        var novas = (m.faixas || []).slice();
+        var mesma = JSON.stringify(novas.map(function (f) { return f.url; }).sort()) ===
+                    JSON.stringify(faixas.map(function (f) { return f.url; }).sort());
+        cfg = m;
+        vol = (m.volume == null ? 60 : m.volume) / 100;
+        if (!mesma) {
+          faixas = m.aleatoria === false ? novas : embaralhar(novas);
+          i = 0;
+          player.pause();
+          player.removeAttribute('src');
+          if (faixas.length) carregarFaixa();
+        }
+        sync();
+      },
+      // fase: preparacao | trabalho | descanso | fim; ok = timer correndo
+      situacao: function (fase, ok, emFinal) {
+        final = !!emFinal;
+        querTocar = ok && fase !== 'fim' && (cfg.quando === 'sempre' || fase === 'trabalho');
+        sync();
+      },
+      abaixarPorUmInstante: function (seg) {
+        abaixadaAte = Math.max(abaixadaAte, performance.now() + (seg + 0.25) * 1000);
+        sync();
+        setTimeout(sync, (seg + 0.3) * 1000);
+      },
+      alternar: function () {
+        ligada = !ligada;
+        try { localStorage.setItem('cronometro_musica', ligada ? '1' : '0'); } catch (e) { /* sem storage */ }
+        sync();
+      },
+      proxima: proxima,
+      volume: function (v) { vol = Math.max(0, Math.min(100, +v || 0)) / 100; cfg.volume = vol * 100; sync(); },
+      tem: function () { return faixas.length > 0; },
+      estado: function () {
+        return {
+          lista: cfg.lista || '', faixa: faixas.length ? faixas[i].titulo : '', n: faixas.length ? i + 1 : 0,
+          total: faixas.length, ligada: ligada, tocando: !player.paused, volume: Math.round(vol * 100)
+        };
+      },
+      parar: function () { querTocar = false; sync(); }
+    };
+  })();
 
   // ------------------------------------------------------------ tela acesa
   var trava = null, querAcesa = false;
@@ -63,14 +183,47 @@
   });
 
   // ------------------------------------------------------------ desenho
+  var $ = function (id) { return document.getElementById(id); };
   var el = {
-    etapa: document.getElementById('crEtapa'), tempo: document.getElementById('crTempo'),
-    round: document.getElementById('crRound'), proximo: document.getElementById('crProximo'),
-    falta: document.getElementById('crFalta'), barra: document.getElementById('crBarra'),
-    play: document.getElementById('crPlay'), som: document.getElementById('crSom'),
-    dica: document.getElementById('crDica'), controles: document.getElementById('crControles'),
-    modelo: document.getElementById('crModelo')
+    etapa: $('crEtapa'), tempo: $('crTempo'), round: $('crRound'), proximo: $('crProximo'),
+    falta: $('crFalta'), segs: $('crSegs'), frase: $('crFrase'),
+    play: $('crPlay'), som: $('crSom'), dica: $('crDica'), controles: $('crControles'),
+    modelo: $('crModelo'), professor: $('crProfessor'), academia: $('crAcademia'), logo: $('crLogo'),
+    fundo: $('crFundo'), musica: $('crMusica'), musicaTxt: $('crMusicaTxt'), btnMusica: $('crBtnMusica')
   };
+
+  // ------------------------------------------------------------ tema da academia
+  var tema = {};
+  function rgb(hex) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [228, 0, 27];
+  }
+  function aplicarTema(t) {
+    tema = t || {};
+    var c = rgb(tema.cor), r = document.documentElement.style;
+    r.setProperty('--cr-cor', 'rgb(' + c.join(',') + ')');
+    r.setProperty('--cr-brilho', 'rgba(' + c.join(',') + ',.38)');
+    // Mesma cor clareada, para o rótulo ler bem sobre o preto.
+    r.setProperty('--cr-cor-claro', 'rgb(' + c.map(function (x) { return Math.round(x + (255 - x) * 0.32); }).join(',') + ')');
+    estiloSom = tema.som || 'classico';
+    if (tema.academia && el.academia) texto(el.academia, tema.academia);
+    if (tema.logo && el.logo) { el.logo.src = tema.logo; el.logo.hidden = false; }
+    texto(el.professor, tema.professor || '');
+    if (el.fundo) {
+      el.fundo.hidden = !tema.fundo;
+      el.fundo.style.backgroundImage = tema.fundo ? 'url("' + tema.fundo + '")' : '';
+    }
+    musica.configurar(tema.musica);
+    if (el.btnMusica) el.btnMusica.hidden = !musica.tem();
+  }
+  function desenharMusica() {
+    if (!el.musica) return;
+    var m = musica.estado();
+    el.musica.hidden = !m.total;
+    if (!m.total) return;
+    texto(el.musicaTxt, !m.ligada ? 'Música desligada'
+      : (m.tocando ? (m.lista ? m.lista + ' · ' : '') + 'faixa ' + m.n + '/' + m.total : 'Música em pausa'));
+  }
 
   function fmt(seg) {
     seg = Math.max(0, seg);
@@ -100,16 +253,63 @@
       ? 'Volta' : 'Round';
 
     var SEQ = [];
-    if (!PROGRESSIVO) {
+    if (C.sequencia) {
+      SEQ = C.sequencia.slice();
+      ROTULO_ROUND = null;
+    } else if (!PROGRESSIVO) {
       var etapas = C.etapas || [], ultimoTrabalho = -1;
       etapas.forEach(function (e, i) { if (e.tipo === 'trabalho') ultimoTrabalho = i; });
-      if (C.preparacao > 0) SEQ.push({ nome: 'Prepare-se', seg: C.preparacao, tipo: 'preparacao', round: 0 });
+      if (C.preparacao > 0) SEQ.push({ nome: 'Prepare-se', seg: C.preparacao, tipo: 'preparacao', round: 0, rounds: REP });
       for (var r = 1; r <= REP; r++) {
         for (var i = 0; i < etapas.length; i++) {
           if (r === REP && i > ultimoTrabalho) break;   // sem descanso depois do último round
-          SEQ.push({ nome: etapas[i].nome, seg: etapas[i].seg, tipo: etapas[i].tipo, round: r });
+          SEQ.push({ nome: etapas[i].nome, seg: etapas[i].seg, tipo: etapas[i].tipo, round: r, rounds: REP });
         }
       }
+    }
+
+    var BLOCOS = C.blocos_nomes || [];
+    var FRASES = (tema.frases || []).slice();
+
+    // Barra de etapas: um pedaço por etapa, do tamanho do seu tempo. Treino
+    // muito longo (playlist grande) vira uma barra só, senão some de tão fina.
+    var segs = [];
+    if (el.segs) {
+      el.segs.innerHTML = '';
+      var porEtapa = SEQ.length > 0 && SEQ.length <= 60;
+      (porEtapa ? SEQ : [{ seg: 1, tipo: 'trabalho' }]).forEach(function (e) {
+        var i = document.createElement('i');
+        i.style.flex = String(e.seg);
+        i.style.setProperty('--cor', e.tipo === 'descanso' ? 'var(--cr-descanso)'
+          : (e.tipo === 'preparacao' ? 'var(--cr-prep)' : 'var(--cr-cor)'));
+        i.appendChild(document.createElement('b'));
+        el.segs.appendChild(i);
+        segs.push(i);
+      });
+      el.segs.hidden = PROGRESSIVO;
+    }
+    function desenharSegs(ms) {
+      if (!segs.length || PROGRESSIVO) return;
+      if (segs.length === 1) {
+        var total = 0, feito = 0;
+        SEQ.forEach(function (e, i) { total += e.seg; if (i < idx) feito += e.seg; });
+        if (!terminado && SEQ[idx]) feito += SEQ[idx].seg - ms / 1000;
+        segs[0].firstChild.style.width = (terminado ? 100 : 100 * feito / (total || 1)).toFixed(2) + '%';
+        return;
+      }
+      segs.forEach(function (s, i) {
+        var feito = terminado || i < idx;
+        s.classList.toggle('is-feito', feito);
+        s.firstChild.style.width = feito ? '0' : (i === idx ? (100 * (1 - ms / (SEQ[i].seg * 1000))).toFixed(2) + '%' : '0');
+      });
+    }
+    function rotuloRound(e) {
+      if (!e.round || (e.rounds || REP) <= 1) return '';
+      return (e.rotulo || ROTULO_ROUND || 'Round') + ' ' + e.round + ' de ' + (e.rounds || REP);
+    }
+    function fraseDa(e) {
+      if (!FRASES.length || !e || (e.tipo !== 'descanso' && e.tipo !== 'preparacao')) return '';
+      return '“' + FRASES[idx % FRASES.length] + '”';
     }
 
     var idx = 0, rodando = false, terminado = false;
@@ -127,45 +327,62 @@
         el.play.innerHTML = rodando ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
         el.play.setAttribute('aria-label', rodando ? 'Pausar' : 'Iniciar');
       }
-      texto(el.modelo, C.nome || '');
+      desenharMusica();
       if (PROGRESSIVO) {
+        texto(el.modelo, C.nome || '');
         texto(el.etapa, rodando ? 'Cronômetro' : (decorridoMs ? 'Pausado' : 'Pronto'));
         texto(el.tempo, fmt(Math.floor(decorrido() / 1000)));
-        texto(el.round, ''); texto(el.proximo, ''); texto(el.falta, '');
-        el.barra.style.width = '0';
+        texto(el.round, ''); texto(el.proximo, ''); texto(el.falta, ''); texto(el.frase, '');
         fase(rodando ? 'is-trabalho' : 'is-pausado');
+        musica.situacao('trabalho', rodando, false);
         return;
       }
       if (terminado) {
+        texto(el.modelo, C.nome || '');
         texto(el.etapa, 'Fim do treino');
         texto(el.tempo, '0:00');
         texto(el.round, ''); texto(el.proximo, 'Aperte ▶ para recomeçar'); texto(el.falta, '');
-        el.barra.style.width = '100%';
+        texto(el.frase, FRASES.length ? '“' + FRASES[FRASES.length - 1] + '”' : '');
+        desenharSegs(0);
         fase('is-fim');
+        musica.situacao('fim', false, false);
         return;
       }
       var e = SEQ[idx], ms = restante();
       var seg = Math.ceil(ms / 1000);
+      texto(el.modelo, BLOCOS.length > 1 && e.bloco
+        ? (C.nome || '') + ' · bloco ' + e.bloco + ' de ' + BLOCOS.length + ': ' + BLOCOS[e.bloco - 1]
+        : (C.nome || ''));
       texto(el.etapa, rodando || ms < e.seg * 1000 || idx > 0 ? e.nome : 'Pronto');
       texto(el.tempo, fmt(seg));
-      texto(el.round, e.round && REP > 1 ? ROTULO_ROUND + ' ' + e.round + ' de ' + REP : '');
+      texto(el.round, rotuloRound(e));
+      texto(el.frase, fraseDa(e));
       var prox = SEQ[idx + 1];
       el.proximo.textContent = '';
       if (prox) {
         el.proximo.appendChild(document.createTextNode('Próximo: '));
         var b = document.createElement('b');
-        b.textContent = prox.nome + ' ' + fmt(prox.seg);
+        var r = rotuloRound(prox);
+        b.textContent = prox.tipo === 'trabalho'
+          ? (r ? r + ' · ' : '') + prox.nome + ' ' + fmt(prox.seg)
+          : prox.nome.toLowerCase() + ' ' + fmt(prox.seg);
         el.proximo.appendChild(b);
       } else {
         el.proximo.textContent = 'Última etapa';
       }
       var falta = ms / 1000;
       for (var i = idx + 1; i < SEQ.length; i++) falta += SEQ[i].seg;
-      texto(el.falta, 'Faltam ' + fmt(Math.ceil(falta)));
-      el.barra.style.width = (100 * (1 - ms / (e.seg * 1000))).toFixed(2) + '%';
+      el.falta.textContent = '';
+      el.falta.appendChild(document.createTextNode('Faltam '));
+      var fb = document.createElement('b');
+      fb.textContent = fmt(Math.ceil(falta));
+      el.falta.appendChild(fb);
+      desenharSegs(ms);
+      var emFinal = e.tipo === 'trabalho' && seg <= FINAL_SEG && e.seg > FINAL_SEG;
       if (!rodando) fase('is-pausado');
-      else if (e.tipo === 'trabalho' && seg <= FINAL_SEG && e.seg > FINAL_SEG) fase('is-final');
+      else if (emFinal) fase('is-final');
       else fase('is-' + e.tipo);
+      musica.situacao(e.tipo, rodando, rodando && emFinal);
     }
 
     function entrar(i, sobraMs) {
@@ -178,6 +395,7 @@
     }
     function terminar() {
       rodando = false; terminado = true;
+      musica.parar();
       restanteMs = 0;
       SOM.fim();
       liberarTela();
@@ -249,7 +467,7 @@
         modelo: C.nome || '', etapa: el.etapa.textContent, tempo: el.tempo.textContent,
         round: el.round.textContent, proximo: el.proximo.textContent, falta: el.falta.textContent,
         rodando: rodando, terminado: terminado, fase: cls.replace('is-', ''),
-        mudo: mudo, progressivo: PROGRESSIVO, etapa_idx: e ? idx : null
+        mudo: mudo, progressivo: PROGRESSIVO, etapa_idx: e ? idx : null, musica: musica.estado()
       };
     }
 
@@ -257,7 +475,7 @@
     desenhar();
     return {
       acoes: acoes, desenhar: desenhar, estado: estado, rodando: function () { return rodando; },
-      parar: function () { clearInterval(relogio); rodando = false; liberarTela(); }
+      parar: function () { clearInterval(relogio); rodando = false; liberarTela(); musica.parar(); }
     };
   }
 
@@ -270,6 +488,10 @@
       mostrarSom();
       if (!mudo) { destravarAudio(); SOM.contagem(); }
     },
+    musica: function () { destravarAudio(); musica.alternar(); },
+    musica_proxima: function () { musica.proxima(); },
+    musica_lista: function (d) { if (d && d.musica) { tema.musica = d.musica; musica.configurar(d.musica); } },
+    volume: function (d) { musica.volume(d && d.valor != null ? d.valor : d); },
     telacheia: function () {
       var d = document, r = d.documentElement;
       if (d.fullscreenElement || d.webkitFullscreenElement) {
@@ -281,11 +503,17 @@
       }
     }
   };
-  function acao(nome) {
-    if (gerais[nome]) gerais[nome]();
-    else if (atual && atual.acoes[nome]) atual.acoes[nome]();
+  function acao(nome, arg) {
+    if (gerais[nome]) gerais[nome](arg);
+    else if (atual && atual.acoes[nome]) atual.acoes[nome](arg);
     if (atual) atual.desenhar();
   }
+
+  // O que o placar de treino (cronometro_luta.js) usa daqui.
+  var kit = {
+    SOM: SOM, fmt: fmt, destravarAudio: destravarAudio, manterAcesa: manterAcesa,
+    liberarTela: liberarTela, mudo: function () { return mudo; }
+  };
 
   var ocultar = null;
   function mostrarControles() {
@@ -313,17 +541,37 @@
     });
   }
 
+  // Botões do placar de treino: data-luta="acao" (+ data-lado).
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-luta]');
+    if (!b || b.disabled) return;
+    var nome = b.getAttribute('data-luta');
+    if (nome === 'nova' && !window.confirm('Começar uma nova luta? O placar volta a zero.')) return;
+    acao(nome, b.getAttribute('data-lado'));
+    b.blur();
+  });
+
   // Teclado e controle remoto da TV (setas, OK, play/pause).
   document.addEventListener('keydown', function (ev) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     var emControle = ev.target.closest && ev.target.closest('button, a, input, select');
     var k = ev.key;
     var nome = null;
+    // Placar de treino: atalhos de pontuação (fora de campos de texto).
+    var daLuta = atual && atual.tecla && !(ev.target.closest && ev.target.closest('input, select, textarea'))
+      ? atual.tecla(k) : null;
+    if (daLuta) {
+      ev.preventDefault();
+      if (emControle) ev.target.blur();
+      acao(daLuta[0], daLuta[1]);
+      return;
+    }
     if (k === ' ' || k === 'Spacebar' || k === 'MediaPlayPause' || k === 'k' || k === 'K') nome = 'alternar';
     else if (k === 'Enter' && !emControle) nome = 'alternar';
     else if (k === 'ArrowRight' || k === 'MediaTrackNext') nome = 'pular';
     else if (k === 'ArrowLeft' || k === 'MediaTrackPrevious') nome = 'voltar';
     else if (k === 'ArrowUp') nome = 'mais30';
+    else if (k === 'ArrowDown') nome = 'musica';
     else if (k === 'r' || k === 'R') nome = 'reiniciar';
     else if (k === 'm' || k === 'M') nome = 'som';
     else if (k === 'f' || k === 'F') nome = 'telacheia';
@@ -337,16 +585,25 @@
   window.Cronometro = {
     carregar: function (cfg) {
       if (atual) atual.parar();
-      atual = criar(cfg || {});
+      cfg = cfg || {};
+      if (cfg.tema) aplicarTema(cfg.tema);
+      var luta = cfg.modo === 'luta' && !!window.CronometroLuta;
+      document.body.classList.toggle('modo-luta', luta);
+      atual = luta ? window.CronometroLuta(cfg, kit) : criar(cfg);
       mostrarControles();
     },
     descarregar: function () {
       if (atual) atual.parar();
       atual = null;
+      document.body.classList.remove('modo-luta');
       fase('is-pausado');
     },
     acao: acao,
-    estado: function () { return atual ? atual.estado() : null; },
+    estado: function () {
+      var e = atual ? atual.estado() : null;
+      if (e && !e.musica) e.musica = musica.estado();
+      return e;
+    },
     somLiberado: function () { return !!audio && audio.state === 'running'; }
   };
 

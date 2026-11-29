@@ -2,7 +2,7 @@
 {% set menu_ativo = 'cronometro' %}
 {% block title %}Cronômetro de treino{% endblock %}
 {% block pagina_titulo %}Cronômetro de treino{% endblock %}
-{% block pagina_subtitulo %}Rounds, descanso e circuito em tela cheia, para a TV ou o tablet do tatame.{% endblock %}
+{% block pagina_subtitulo %}Rounds, playlists de aula e música no tatame, em tela cheia na TV ou no tablet.{% endblock %}
 {% block pagina_acoes %}
   <a href="{{ url_for('cronometro.controle', academia_id=academia_id) }}" class="sh__btn sh__btn--forte">
     <i class="bi bi-phone"></i> Controlar a TV pelo celular</a>
@@ -21,6 +21,9 @@
   .cr-rapido { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
   .cr-rapido label, .cr-editor label { display: flex; flex-direction: column; gap: .25rem; font-size: .84rem; }
   .cr-rapido input { width: 110px; }
+  .cr-rapido input.cr-nome { width: 200px; max-width: 100%; }
+  .cr-rapido .cr-check { flex-direction: row; align-items: center; gap: .4rem; padding-bottom: .55rem; }
+  .cr-rapido .cr-check input { width: auto; }
   .cr-editor__topo { display: grid; grid-template-columns: minmax(0, 2fr) 130px 130px; gap: .6rem; }
   .cr-etapa { display: grid; grid-template-columns: minmax(0, 2fr) 110px 140px 38px; gap: .5rem; align-items: center;
               margin-top: .5rem; }
@@ -34,11 +37,48 @@
     .cr-etapas__cab span:nth-child(3) { display: none; }
   }
   .cr-nota { font-size: .84rem; color: var(--sh-ink-soft, #6b7280); white-space: normal; }
+  .cr-abas { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--sh-line, #e6e4e0); margin-bottom: 1.1rem; }
+  .cr-aba { appearance: none; border: 0; background: none; font: inherit; color: var(--sh-ink-soft, #6b6862);
+            padding: .6rem 1rem; border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; }
+  .cr-aba[aria-selected="true"] { color: var(--sh-ink, #1c1c1c); font-weight: 700; border-bottom-color: var(--sh-red, #e4001b); }
+  .cr-aba:focus-visible { outline: 2px solid var(--sh-red, #e4001b); outline-offset: 2px; }
+  .cr-painel[hidden] { display: none; }
+  .cr-duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  @media (max-width: 900px) { .cr-duas { grid-template-columns: minmax(0, 1fr); } }
+  .cr-blocos { display: grid; gap: .5rem; margin: .6rem 0; }
+  .cr-bloco { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 38px 38px 38px; gap: .4rem; align-items: center; }
+  .cr-bloco__n { font-weight: 700; color: var(--sh-ink-soft, #6b6862); text-align: center; }
+  .cr-form { display: grid; gap: .8rem; }
+  .cr-form label { display: flex; flex-direction: column; gap: .25rem; font-size: .84rem; }
+  .cr-form .cr-check { flex-direction: row; align-items: center; gap: .5rem; font-size: .9rem; }
+  .cr-form .cr-check input { width: auto; }
+  .cr-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: .45rem; }
+  .cr-form legend { font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+  .cr-cores { display: flex; gap: .6rem; }
+  .cr-cor { position: relative; }
+  .cr-cor input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .cr-cor span { display: block; width: 36px; height: 36px; border-radius: 99px; background: var(--c); }
+  .cr-cor input:checked + span { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--sh-ink, #1c1c1c); }
+  .cr-cor input:focus-visible + span { outline: 2px solid var(--sh-red, #e4001b); outline-offset: 5px; }
+  .cr-lista-musica { border: 1px solid var(--sh-line, #e6e4e0); border-radius: 12px; margin-bottom: .6rem; }
+  .cr-lista-musica summary { padding: .6rem .85rem; cursor: pointer; display: flex; justify-content: space-between; gap: .5rem; }
+  .cr-faixa { display: flex; align-items: center; gap: .5rem; padding: .35rem .85rem; border-top: 1px solid var(--sh-line, #e6e4e0); }
+  .cr-faixa__nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+  .cr-faixa audio { height: 32px; max-width: 220px; }
+  .cr-fundo-prev { width: 100%; max-width: 320px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #141414; }
   .cr-nota kbd { font-size: .78rem; padding: .05rem .35rem; border: 1px solid var(--sh-line, #ddd);
                  border-radius: 4px; background: var(--sh-bg-soft, #f6f6f6); color: var(--sh-ink, #111);
                  box-shadow: none; font-family: inherit; }
 </style>
 
+<div class="cr-abas" role="tablist" aria-label="Seções do cronômetro">
+  {% for chave, rot in (('modelos', 'Modelos'), ('playlists', 'Playlists'), ('musicas', 'Músicas'), ('tela', 'Tela da TV')) %}
+  <button type="button" class="cr-aba" role="tab" id="crAba_{{ chave }}" aria-controls="crPainel_{{ chave }}"
+          aria-selected="{{ 'true' if aba == chave else 'false' }}" data-aba="{{ chave }}">{{ rot }}</button>
+  {% endfor %}
+</div>
+
+<div class="cr-painel" role="tabpanel" id="crPainel_modelos" aria-labelledby="crAba_modelos"{% if aba != 'modelos' %} hidden{% endif %}>
 <section class="cr-secao">
   <h2>Modelos prontos</h2>
   <div class="cr-grade">
@@ -49,7 +89,7 @@
       <div class="cr-card__acoes">
         <a class="sh__btn sh__btn--forte" target="_blank" rel="noopener"
            href="{{ url_for('cronometro.tela', chave=p.chave, academia_id=academia_id) }}"><i class="bi bi-play-fill"></i> Abrir</a>
-        {% if p.config.modo != 'progressivo' %}
+        {% if p.config.modo not in ('progressivo', 'luta') %}
         <button type="button" class="sh__btn js-cr-base" data-config='{{ p.config|tojson|forceescape }}'
                 title="Copiar para o editor e ajustar tempos ou rounds">Ajustar</button>
         {% endif %}
@@ -57,6 +97,25 @@
     </article>
     {% endfor %}
   </div>
+</section>
+
+<section class="lst-quadro cr-secao" style="padding:1rem 1.1rem">
+  <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">Luta com placar</h2>
+  <form class="cr-rapido" method="GET" target="_blank" action="{{ url_for('cronometro.tela', chave='luta') }}">
+    <input type="hidden" name="academia_id" value="{{ academia_id }}">
+    <label>Tempo <input class="u-campo__controle" name="tempo" value="4:00" inputmode="numeric" required></label>
+    <label>Branco <input class="u-campo__controle cr-nome" name="branco" list="crAlunos" maxlength="40" placeholder="Nome (opcional)"></label>
+    <label>Azul <input class="u-campo__controle cr-nome" name="azul" list="crAlunos" maxlength="40" placeholder="Nome (opcional)"></label>
+    <label class="cr-check"><input type="checkbox" name="golden" value="1" checked> Golden Score no empate</label>
+    <input type="hidden" name="golden" value="0">
+    <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-play-fill"></i> Abrir placar</button>
+  </form>
+  <datalist id="crAlunos">{% for n in alunos %}<option value="{{ n }}">{% endfor %}</datalist>
+  <p class="cr-nota" style="margin:.5rem 0 0">
+    Waza-ari, ippon, shidos, osaekomi (10 s waza-ari, 20 s ippon) e Golden Score, pelas regras da IJF. Só para o treino:
+    nada vai para as competições. Atalhos: <kbd>1</kbd>–<kbd>4</kbd> branco (waza-ari, ippon, shido, osaekomi),
+    <kbd>7</kbd>–<kbd>0</kbd> azul, <kbd>T</kbd> toketa, <kbd>U</kbd> desfazer, <kbd>espaço</kbd> hajime/matte.
+  </p>
 </section>
 
 <section class="lst-quadro cr-secao" style="padding:1rem 1.1rem">
@@ -147,6 +206,190 @@
   <kbd>↑</kbd> +30 s · <kbd>R</kbd> recomeça · <kbd>F</kbd> tela cheia · <kbd>M</kbd> som. A tela não apaga enquanto o timer corre.
 </p>
 
+</div>{# /modelos #}
+
+{# ------------------------------------------------------------ playlists #}
+<div class="cr-painel" role="tabpanel" id="crPainel_playlists" aria-labelledby="crAba_playlists"{% if aba != 'playlists' %} hidden{% endif %}>
+<div class="cr-duas">
+  <section>
+    <h2 class="lst-quadro__titulo" style="margin:0 0 .6rem">Playlists da academia</h2>
+    {% if playlists %}
+    <div class="cr-grade" style="grid-template-columns: minmax(0, 1fr)">
+      {% for m in playlists %}
+      <article class="cr-card">
+        <div class="cr-card__nome">{{ m.config.nome }}</div>
+        <div class="cr-card__resumo">{{ m.resumo }}{% if m.config.musica %} · música: {{ m.config.musica }}{% endif %}</div>
+        <div class="cr-card__acoes">
+          <a class="sh__btn sh__btn--forte" target="_blank" rel="noopener"
+             href="{{ url_for('cronometro.tela', chave='m' ~ m.id, academia_id=academia_id) }}"><i class="bi bi-play-fill"></i> Abrir</a>
+          <a class="sh__btn" href="{{ url_for('cronometro.index', academia_id=academia_id, editar=m.id, aba='playlists') }}#playlist">Editar</a>
+          <form method="POST" action="{{ url_for('cronometro.excluir', modelo_id=m.id) }}"
+                data-confirmar="Excluir a playlist &quot;{{ m.config.nome }}&quot;?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="academia_id" value="{{ academia_id }}">
+            <input type="hidden" name="aba" value="playlists">
+            <button type="submit" class="sh__btn" title="Excluir" aria-label="Excluir {{ m.config.nome }}"><i class="bi bi-trash"></i></button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="lst-vazio">Nenhuma playlist ainda. Monte a aula ao lado: aquecimento, randori, open mat… tudo em sequência, sem parar entre um e outro.</p>
+    {% endif %}
+  </section>
+
+  {% set pe = pl_edicao.config if pl_edicao else None %}
+  <section class="lst-quadro" id="playlist" style="padding:1rem 1.1rem">
+    <h2 class="lst-quadro__titulo" style="margin-bottom:.3rem">{{ 'Editar playlist' if pe else 'Nova playlist' }}</h2>
+    <p class="cr-nota" style="margin:0 0 .6rem">Os blocos tocam em sequência, sem parar entre eles. Entre um bloco e outro aparece um "Prepare-se" curto.</p>
+    <form class="cr-form" method="POST" action="{{ url_for('cronometro.salvar_playlist') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="academia_id" value="{{ academia_id }}">
+      {% if pl_edicao %}<input type="hidden" name="modelo_id" value="{{ pl_edicao.id }}">{% endif %}
+      <label>Nome <input class="u-campo__controle" name="nome" maxlength="80" required
+                         value="{{ pe.nome if pe else '' }}" placeholder="Ex.: Aula de sábado"></label>
+      <div>
+        <div style="font-size:.84rem">Blocos, na ordem</div>
+        <div class="cr-blocos" id="crBlocos">
+          {% for chave in (pe.blocos if pe else ['uchikomi', 'randori']) %}
+          <div class="cr-bloco">
+            <span class="cr-bloco__n"></span>
+            <select class="u-campo__controle" name="bloco" aria-label="Bloco">
+              {% for b in blocos %}<option value="{{ b.chave }}" {{ 'selected' if b.chave == chave }}>{{ b.nome }}</option>{% endfor %}
+            </select>
+            <button type="button" class="sh__btn js-bl-subir" title="Subir" aria-label="Subir bloco"><i class="bi bi-arrow-up"></i></button>
+            <button type="button" class="sh__btn js-bl-descer" title="Descer" aria-label="Descer bloco"><i class="bi bi-arrow-down"></i></button>
+            <button type="button" class="sh__btn js-bl-remover" title="Remover" aria-label="Remover bloco"><i class="bi bi-x"></i></button>
+          </div>
+          {% endfor %}
+        </div>
+        <button type="button" class="sh__btn" id="crBlocoNovo"><i class="bi bi-plus"></i> Bloco</button>
+      </div>
+      <label>Música desta playlist
+        <select class="u-campo__controle" name="musica">
+          <option value="">A da Tela da TV{% if pref.musica.lista %} ({{ pref.musica.lista }}){% endif %}</option>
+          {% for nome in listas %}<option value="{{ nome }}" {{ 'selected' if pe and pe.musica == nome }}>{{ nome }}</option>{% endfor %}
+        </select>
+      </label>
+      <div style="display:flex; flex-wrap:wrap; gap:.5rem">
+        <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-check2"></i> Salvar playlist</button>
+        {% if pe %}<a class="sh__btn" href="{{ url_for('cronometro.index', academia_id=academia_id, aba='playlists') }}">Cancelar</a>{% endif %}
+      </div>
+    </form>
+  </section>
+</div>
+</div>{# /playlists #}
+
+{# ------------------------------------------------------------ músicas #}
+<div class="cr-painel" role="tabpanel" id="crPainel_musicas" aria-labelledby="crAba_musicas"{% if aba != 'musicas' %} hidden{% endif %}>
+<div class="cr-duas">
+  <section>
+    <h2 class="lst-quadro__titulo" style="margin:0 0 .6rem">Músicas da academia</h2>
+    {% for nome, faixas in listas.items() %}
+    <details class="cr-lista-musica"{% if loop.first %} open{% endif %}>
+      <summary><b>{{ nome }}</b><span class="cr-nota">{{ faixas|length }} faixa{{ 's' if faixas|length != 1 }}{% if nome == pref.musica.lista %} · toca na TV{% endif %}</span></summary>
+      {% for f in faixas %}
+      <div class="cr-faixa">
+        <span class="cr-faixa__nome" title="{{ f.titulo }}">{{ f.titulo }}</span>
+        <audio controls preload="none" src="{{ url_for('static', filename='uploads/cronometro/' ~ academia_id ~ '/' ~ f.arquivo) }}"></audio>
+        <form method="POST" action="{{ url_for('cronometro.excluir_musica', musica_id=f.id) }}" data-confirmar="Excluir &quot;{{ f.titulo }}&quot;?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="academia_id" value="{{ academia_id }}">
+          <button type="submit" class="sh__btn" title="Excluir" aria-label="Excluir {{ f.titulo }}"><i class="bi bi-trash"></i></button>
+        </form>
+      </div>
+      {% endfor %}
+    </details>
+    {% else %}
+    <p class="lst-vazio">Nenhuma música ainda. Envie MP3 ao lado e elas tocam na TV junto com o timer.</p>
+    {% endfor %}
+  </section>
+
+  <div style="display:grid; gap:1rem">
+    <section class="lst-quadro" style="padding:1rem 1.1rem">
+      <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">Enviar músicas</h2>
+      <form class="cr-form" method="POST" enctype="multipart/form-data" action="{{ url_for('cronometro.enviar_musicas') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="academia_id" value="{{ academia_id }}">
+        <label>Lista <input class="u-campo__controle" name="lista" list="crListas" maxlength="60" required
+                            value="{{ pref.musica.lista or '' }}" placeholder="Ex.: Treino pesado"></label>
+        <datalist id="crListas">{% for nome in listas %}<option value="{{ nome }}">{% endfor %}</datalist>
+        <label>Arquivos (MP3, M4A, OGG ou WAV · até {{ musica_max_mb }} MB cada)
+          <input class="u-campo__controle" type="file" name="arquivos" multiple required accept=".mp3,.m4a,.aac,.ogg,.wav,audio/*"></label>
+        <div><button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-upload"></i> Enviar</button></div>
+        <p class="cr-nota" style="margin:0">Use só músicas que a academia tem direito de tocar.</p>
+      </form>
+    </section>
+
+    <section class="lst-quadro" style="padding:1rem 1.1rem">
+      <h2 class="lst-quadro__titulo" style="margin-bottom:.6rem">Como a música toca</h2>
+      <form class="cr-form" method="POST" action="{{ url_for('cronometro.salvar_preferencias') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="academia_id" value="{{ academia_id }}">
+        <input type="hidden" name="aba" value="musicas">
+        <label>Lista que toca na TV
+          <select class="u-campo__controle" name="musica_lista">
+            <option value="">Nenhuma (sem música)</option>
+            {% for nome in listas %}<option value="{{ nome }}" {{ 'selected' if nome == pref.musica.lista }}>{{ nome }}</option>{% endfor %}
+          </select>
+        </label>
+        <fieldset>
+          <legend>Quando tocar</legend>
+          {% for k, rot in quando_musica.items() %}
+          <label class="cr-check"><input type="radio" name="musica_quando" value="{{ k }}" {{ 'checked' if pref.musica.quando == k }}> {{ rot }}</label>
+          {% endfor %}
+          <label class="cr-check"><input type="checkbox" name="musica_abaixar" value="1" {{ 'checked' if pref.musica.abaixar }}> Abaixar a música nos bipes e nos últimos 10 s</label>
+          <label class="cr-check"><input type="checkbox" name="musica_aleatoria" value="1" {{ 'checked' if pref.musica.aleatoria }}> Ordem aleatória</label>
+        </fieldset>
+        <label>Volume inicial <input type="range" name="musica_volume" min="0" max="100" value="{{ pref.musica.volume }}" style="accent-color: var(--sh-red, #e4001b)"></label>
+        <div><button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-check2"></i> Salvar</button></div>
+      </form>
+    </section>
+  </div>
+</div>
+</div>{# /musicas #}
+
+{# ------------------------------------------------------------ tela da TV #}
+<div class="cr-painel" role="tabpanel" id="crPainel_tela" aria-labelledby="crAba_tela"{% if aba != 'tela' %} hidden{% endif %}>
+<section class="lst-quadro" style="padding:1rem 1.1rem">
+  <h2 class="lst-quadro__titulo" style="margin-bottom:.3rem">Tela da TV · a cara da academia</h2>
+  <p class="cr-nota" style="margin:0 0 .8rem">Vale para o próximo treino aberto ou mandado para a TV.</p>
+  <form class="cr-form cr-duas" method="POST" enctype="multipart/form-data" action="{{ url_for('cronometro.salvar_preferencias') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="academia_id" value="{{ academia_id }}">
+    <input type="hidden" name="aba" value="tela">
+    <div class="cr-form">
+      <label>Professor que aparece na TV
+        <input class="u-campo__controle" name="professor" maxlength="80" value="{{ pref.professor }}" placeholder="Ex.: Sensei Rodrigo · Faixa preta 3º dan"></label>
+      <fieldset>
+        <legend>Cor do round</legend>
+        <div class="cr-cores">
+          {% for k, hexa in cores.items() %}
+          <label class="cr-cor" title="{{ k|capitalize }}"><input type="radio" name="cor" value="{{ k }}" {{ 'checked' if pref.cor == k }} aria-label="{{ k|capitalize }}"><span style="--c: {{ hexa }}"></span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <label>Som dos bipes
+        <select class="u-campo__controle" name="som">
+          {% for k, rot in sons.items() %}<option value="{{ k }}" {{ 'selected' if pref.som == k }}>{{ rot }}</option>{% endfor %}
+        </select></label>
+    </div>
+    <div class="cr-form">
+      <label>Frases motivacionais (uma por linha, aparecem no descanso)
+        <textarea class="u-campo__controle" name="frases" rows="5" placeholder="Mente forte. Corpo pronto.">{{ pref.frases|join('\n') }}</textarea></label>
+      <label>Imagem de fundo (fica escurecida atrás do tempo · JPG, PNG ou WEBP até 5 MB)
+        <input class="u-campo__controle" type="file" name="fundo" accept=".jpg,.jpeg,.png,.webp,image/*"></label>
+      {% if fundo_url %}
+      <img class="cr-fundo-prev" src="{{ fundo_url }}" alt="Imagem de fundo atual">
+      <label class="cr-check"><input type="checkbox" name="remover_fundo" value="1"> Tirar a imagem de fundo</label>
+      {% endif %}
+    </div>
+    <div style="grid-column: 1 / -1"><button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-check2"></i> Salvar tela da TV</button></div>
+  </form>
+</section>
+</div>{# /tela #}
+
 <template id="crModeloEtapa">
   <div class="cr-etapa">
     <input class="u-campo__controle" name="etapa_nome" maxlength="40" aria-label="Nome da etapa">
@@ -159,6 +402,42 @@
   </div>
 </template>
 <script>
+(function () {
+  // Abas: trocam sem recarregar e ficam no endereço (voltar de um salvar cai na mesma).
+  var abas = document.querySelectorAll('.cr-aba');
+  function abrirAba(chave) {
+    abas.forEach(function (b) {
+      var sel = b.getAttribute('data-aba') === chave;
+      b.setAttribute('aria-selected', sel ? 'true' : 'false');
+      document.getElementById('crPainel_' + b.getAttribute('data-aba')).hidden = !sel;
+    });
+    var u = new URL(location.href);
+    u.searchParams.set('aba', chave);
+    u.searchParams.delete('editar');
+    history.replaceState(null, '', u.pathname + u.search);
+  }
+  abas.forEach(function (b) { b.addEventListener('click', function () { abrirAba(b.getAttribute('data-aba')); }); });
+
+  // Blocos da playlist: adicionar, remover e mudar de ordem.
+  var bl = document.getElementById('crBlocos');
+  function numerar() {
+    Array.prototype.forEach.call(bl.children, function (c, i) { c.querySelector('.cr-bloco__n').textContent = i + 1; });
+  }
+  document.getElementById('crBlocoNovo').addEventListener('click', function () {
+    var n = bl.lastElementChild.cloneNode(true);
+    bl.appendChild(n); numerar();
+    n.querySelector('select').focus();
+  });
+  bl.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var linha = b.closest('.cr-bloco');
+    if (b.classList.contains('js-bl-remover') && bl.children.length > 1) linha.remove();
+    else if (b.classList.contains('js-bl-subir') && linha.previousElementSibling) bl.insertBefore(linha, linha.previousElementSibling);
+    else if (b.classList.contains('js-bl-descer') && linha.nextElementSibling) bl.insertBefore(linha.nextElementSibling, linha);
+    numerar();
+  });
+  numerar();
+})();
 (function () {
   var lista = document.getElementById('crEtapas');
   var modelo = document.getElementById('crModeloEtapa');

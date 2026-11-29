@@ -49,11 +49,84 @@
   .ct-rapido { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem; align-items: end; }
   .ct-rapido label { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; }
   .ct-rapido .sh__btn { grid-column: 1 / -1; justify-content: center; }
+  /* placar de treino */
+  .ct-luta[hidden], .ct-rounds[hidden] { display: none; }
+  .ct-placar { border-radius: 16px; overflow: hidden; background: #161618; color: #fff; }
+  .ct-placar__lado { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem;
+                     padding: .6rem .9rem; }
+  .ct-placar__lado--branco { background: #f4f4f2; color: #111; }
+  .ct-placar__lado--azul { background: #1d4ed8; color: #fff; }
+  .ct-placar__lado.is-vencedor { box-shadow: inset 0 0 0 4px #facc15; }
+  .ct-placar__lado.is-osae { box-shadow: inset 0 0 0 4px #22c55e; }
+  .ct-placar__nome { font-weight: 800; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ct-placar__shidos { font-size: .8rem; opacity: .8; min-height: 1.1em; }
+  .ct-placar__pontos { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ct-placar__centro { text-align: center; padding: .5rem; }
+  .ct-placar__rotulo { color: #facc15; font-weight: 800; font-size: .85rem; text-transform: uppercase; min-height: 1.1em; }
+  .ct-placar__tempo { font-size: 2.6rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .ct-placar__extra { font-size: .9rem; min-height: 1.2em; margin-top: .2rem; }
+  .ct-marcar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; margin-top: .6rem; }
+  .ct-marcar__titulo { grid-column: 1 / -1; font-size: .8rem; font-weight: 700; margin-top: .3rem; }
+  .ct-marcar .ct-b { min-height: 52px; font-size: .78rem; font-weight: 700; padding: 0 .2rem; }
+  .ct-marcar--branco .ct-b { background: #f4f4f2; }
+  .ct-marcar--azul .ct-b { background: #1d4ed8; color: #fff; border-color: transparent; }
+  .ct-luta-barra { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: .5rem; margin-top: .7rem; }
+  .ct-luta-barra .ct-b { min-height: 60px; font-size: .9rem; font-weight: 700; }
+  .ct-luta-barra .ct-b--play { font-size: 1.1rem; }
+  .ct-musica { margin-top: .9rem; padding: .8rem .9rem; border: 1px solid var(--sh-line, #e5e7eb); border-radius: 14px;
+               display: grid; gap: .6rem; }
+  .ct-musica[hidden] { display: none; }
+  .ct-musica__topo { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; }
+  .ct-musica__faixa { display: flex; align-items: center; gap: .6rem; }
+  .ct-musica__faixa > div { flex: 1; min-width: 0; }
+  .ct-musica__nome { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ct-musica__sub { font-size: .78rem; color: var(--sh-ink-soft, #6b7280); }
+  .ct-musica .ct-b { min-height: 48px; width: 48px; font-size: 1.2rem; flex: 0 0 auto; }
+  .ct-musica label { display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: var(--sh-ink-soft, #6b7280); }
+  .ct-musica input[type=range] { flex: 1; accent-color: var(--sh-red, #e4001b); }
   .ct-aviso { font-size: .85rem; color: #a4131f; min-height: 1.2em; margin: .5rem 0 0; }
 </style>
 
 <div class="ct">
   <section>
+    <div class="ct-luta" id="ctLuta" hidden>
+      <div class="ct-placar" aria-live="polite">
+        <div class="ct-placar__lado ct-placar__lado--branco" id="ctLado_branco">
+          <div style="min-width:0"><div class="ct-placar__nome" id="ctNome_branco">Branco</div>
+            <div class="ct-placar__shidos" id="ctShidos_branco"></div></div>
+          <div class="ct-placar__pontos" id="ctPontos_branco">0</div>
+        </div>
+        <div class="ct-placar__centro">
+          <div class="ct-placar__rotulo" id="ctLutaRotulo"></div>
+          <div class="ct-placar__tempo" id="ctLutaTempo">--:--</div>
+          <div class="ct-placar__extra" id="ctLutaExtra"></div>
+        </div>
+        <div class="ct-placar__lado ct-placar__lado--azul" id="ctLado_azul">
+          <div style="min-width:0"><div class="ct-placar__nome" id="ctNome_azul">Azul</div>
+            <div class="ct-placar__shidos" id="ctShidos_azul"></div></div>
+          <div class="ct-placar__pontos" id="ctPontos_azul">0</div>
+        </div>
+      </div>
+      <div class="ct-luta-barra">
+        <button type="button" class="ct-b ct-b--play" data-acao="alternar" id="ctHajime">Hajime</button>
+        <button type="button" class="ct-b" data-acao="toketa">Toketa</button>
+        <button type="button" class="ct-b" data-acao="desfazer">Desfazer</button>
+        <button type="button" class="ct-b" data-acao="nova" data-pergunta="Começar uma nova luta? O placar volta a zero.">Nova</button>
+      </div>
+      {% for lado, rot in (('branco', 'Branco'), ('azul', 'Azul')) %}
+      <div class="ct-marcar ct-marcar--{{ lado }}">
+        <div class="ct-marcar__titulo">{{ rot }}</div>
+        <button type="button" class="ct-b" data-acao="wazaari" data-lado="{{ lado }}">Waza-ari</button>
+        <button type="button" class="ct-b" data-acao="ippon" data-lado="{{ lado }}">Ippon</button>
+        <button type="button" class="ct-b" data-acao="shido" data-lado="{{ lado }}">Shido</button>
+        <button type="button" class="ct-b" data-acao="osaekomi" data-lado="{{ lado }}">Osaekomi</button>
+        <button type="button" class="ct-b" data-acao="hansokumake" data-lado="{{ lado }}"
+                data-pergunta="Hansoku-make direto para {{ rot|lower }}? A luta acaba.">HM</button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="ct-rounds" id="ctRounds">
     <div class="ct-tv" id="ctTv" aria-live="polite">
       <div class="ct-tv__modelo" id="ctModelo">—</div>
       <div class="ct-tv__etapa" id="ctEtapa">Escolha um treino</div>
@@ -71,10 +144,37 @@
       <button type="button" class="ct-b" data-acao="reiniciar"><i class="bi bi-arrow-counterclockwise"></i><span>Recomeçar</span></button>
       <button type="button" class="ct-b" data-acao="som" id="ctSom"><i class="bi bi-volume-up-fill"></i><span>Som</span></button>
     </div>
+    </div>
+    <div class="ct-musica" id="ctMusica"{% if not listas %} hidden{% endif %}>
+      <div class="ct-musica__topo"><b>Música</b><span id="ctMusicaLista" class="ct-musica__sub"></span></div>
+      <div class="ct-musica__faixa">
+        <button type="button" class="ct-b" data-acao="musica" id="ctMusicaLiga" aria-label="Ligar ou desligar a música"><i class="bi bi-music-note-beamed"></i></button>
+        <div><div class="ct-musica__nome" id="ctMusicaFaixa">—</div><div class="ct-musica__sub" id="ctMusicaSub">Toca quando o timer corre</div></div>
+        <button type="button" class="ct-b" data-acao="musica_proxima" aria-label="Próxima música"><i class="bi bi-skip-forward-fill"></i></button>
+      </div>
+      <label>Volume <input type="range" min="0" max="100" value="60" id="ctVolume" aria-label="Volume da música"></label>
+      {% if listas|length > 1 %}
+      <label>Lista
+        <select class="u-campo__controle" id="ctLista">
+          {% for nome in listas %}<option value="{{ nome }}">{{ nome }}</option>{% endfor %}
+        </select></label>
+      {% endif %}
+    </div>
     <p class="ct-aviso" id="ctAviso" role="status"></p>
   </section>
 
   <section class="ct-secao">
+    {% if playlists %}
+    <h2>Playlists</h2>
+    <div class="ct-lista" style="margin-bottom:1rem">
+      {% for m in playlists %}
+      <div class="ct-modelo">
+        <div><div class="ct-modelo__nome">{{ m.config.nome }}</div><div class="ct-modelo__resumo">{{ m.resumo }}</div></div>
+        <button type="button" class="sh__btn sh__btn--forte js-ct-carregar" data-chave="m{{ m.id }}">Mandar</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
     <h2>Mandar treino para a TV</h2>
     <div class="ct-lista">
       {% for p in prontos %}
@@ -90,6 +190,17 @@
       </div>
       {% endfor %}
     </div>
+    <h2 style="margin-top:1rem">Luta com placar</h2>
+    <form class="ct-rapido" id="ctLutaForm">
+      <label>Tempo <input class="u-campo__controle" name="tempo" value="4:00" inputmode="numeric" required></label>
+      <label style="grid-column: span 2">Golden Score
+        <select class="u-campo__controle" name="golden"><option value="1">No empate</option><option value="0">Sem (empate termina)</option></select></label>
+      <label style="grid-column: 1 / -1">Branco <input class="u-campo__controle" name="branco" list="ctAlunos" maxlength="40" placeholder="Nome (opcional)"></label>
+      <label style="grid-column: 1 / -1">Azul <input class="u-campo__controle" name="azul" list="ctAlunos" maxlength="40" placeholder="Nome (opcional)"></label>
+      <button type="submit" class="sh__btn sh__btn--forte"><i class="bi bi-send"></i> Mandar luta para a TV</button>
+    </form>
+    <datalist id="ctAlunos">{% for n in alunos %}<option value="{{ n }}">{% endfor %}</datalist>
+
     <h2 style="margin-top:1rem">Timer rápido</h2>
     <form class="ct-rapido" id="ctRapido">
       <label>Tempo <input class="u-campo__controle" name="tempo" placeholder="4:00" inputmode="numeric" required></label>
@@ -126,7 +237,19 @@
   }
 
   document.querySelectorAll('[data-acao]').forEach(function (b) {
-    b.addEventListener('click', function () { enviar({ acao: b.getAttribute('data-acao') }); });
+    b.addEventListener('click', function () {
+      var p = b.getAttribute('data-pergunta');
+      if (p && !window.confirm(p)) return;
+      var d = { acao: b.getAttribute('data-acao') };
+      if (b.getAttribute('data-lado')) d.lado = b.getAttribute('data-lado');
+      enviar(d);
+    });
+  });
+  $('ctLutaForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    enviar({ acao: 'carregar', chave: 'luta', tempo: f.tempo.value, golden: f.golden.value,
+             branco: f.branco.value, azul: f.azul.value });
   });
   document.querySelectorAll('.js-ct-carregar').forEach(function (b) {
     b.addEventListener('click', function () { enviar({ acao: 'carregar', chave: b.getAttribute('data-chave') }); });
@@ -137,8 +260,50 @@
     enviar({ acao: 'carregar', chave: 'rapido', tempo: f.tempo.value, rounds: f.rounds.value, descanso: f.descanso.value });
   });
 
+  function mostrarLuta(e) {
+    ['branco', 'azul'].forEach(function (l) {
+      var a = e[l];
+      $('ctNome_' + l).textContent = a.nome;
+      $('ctPontos_' + l).textContent = a.ippon || a.w >= 2 ? 'IPPON' : String(a.w);
+      $('ctShidos_' + l).textContent = a.hm ? 'Hansoku-make' : (a.shido ? a.shido + ' shido' + (a.shido > 1 ? 's' : '') : '');
+      $('ctLado_' + l).classList.toggle('is-vencedor', e.vencedor === l);
+      $('ctLado_' + l).classList.toggle('is-osae', !!e.osaekomi && e.osaekomi.lado === l);
+    });
+    $('ctLutaTempo').textContent = e.tempo;
+    $('ctLutaRotulo').textContent = e.golden ? 'Golden Score' : (e.esgotado ? 'Tempo esgotado' : '');
+    $('ctLutaExtra').textContent = e.vencedor
+      ? (e.vencedor === 'empate' ? 'Empate' : 'Vence ' + e[e.vencedor].nome + ' · ' + e.motivo)
+      : (e.osaekomi ? 'Osaekomi ' + (e.osaekomi.lado === 'branco' ? e.branco.nome : e.azul.nome) + ': ' + e.osaekomi.seg + ' s' : '');
+    $('ctHajime').textContent = e.rodando ? 'Matte' : 'Hajime';
+  }
+
   var FASES = ['is-preparacao', 'is-trabalho', 'is-descanso', 'is-final', 'is-pausado', 'is-fim'];
+  var mexendoVolume = 0;
+  $('ctVolume').addEventListener('input', function () { mexendoVolume = Date.now(); });
+  $('ctVolume').addEventListener('change', function (ev) { mexendoVolume = Date.now(); enviar({ acao: 'volume', valor: ev.target.value }); });
+  if ($('ctLista')) $('ctLista').addEventListener('change', function (ev) { enviar({ acao: 'musica_lista', lista: ev.target.value }); });
+  function mostrarMusica(m) {
+    if (!m || !m.total) {
+      $('ctMusicaFaixa').textContent = 'Sem músicas nesta lista';
+      $('ctMusicaSub').textContent = '';
+      $('ctMusicaLista').textContent = m && m.lista ? m.lista : '';
+      return;
+    }
+    $('ctMusica').hidden = false;
+    $('ctMusicaLista').textContent = m.lista + ' · ' + m.n + ' de ' + m.total;
+    $('ctMusicaFaixa').textContent = m.faixa;
+    $('ctMusicaSub').textContent = !m.ligada ? 'Desligada' : (m.tocando ? 'Tocando na TV' : 'Em pausa · toca quando o timer corre');
+    $('ctMusicaLiga').innerHTML = m.ligada ? '<i class="bi bi-music-note-beamed"></i>' : '<i class="bi bi-volume-mute-fill"></i>';
+    if (Date.now() - mexendoVolume > 3000) $('ctVolume').value = m.volume;
+    if ($('ctLista') && m.lista) $('ctLista').value = m.lista;
+  }
+
   function mostrar(e) {
+    if (e) mostrarMusica(e.musica);
+    var luta = !!(e && e.luta);
+    $('ctLuta').hidden = !luta;
+    $('ctRounds').hidden = luta;
+    if (luta) { mostrarLuta(e); return; }
     var tv = $('ctTv');
     FASES.forEach(function (c) { tv.classList.toggle(c, !!e && c === 'is-' + e.fase); });
     $('ctModelo').textContent = e ? e.modelo : '—';
