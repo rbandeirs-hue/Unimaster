@@ -118,6 +118,18 @@ def _idade_anos_completa(data_nascimento):
     return idade if idade >= 0 else None
 
 
+def _academia_do_gestor():
+    """Academia que o gestor/professor está operando: a aberta na sessão.
+
+    O `usuarios.id_academia` do cadastro só serve quando não há uma aberta.
+    Desde que os papéis passaram a ser por academia (MM-14), ele pode apontar
+    para outra academia — o gestor da 14 tinha id_academia = 1 e recebia
+    "sem permissão para editar este aluno" em todos os alunos dele.
+    """
+    from utils.acesso_academia import academia_atual
+    return academia_atual() or getattr(current_user, "id_academia", None)
+
+
 def _pode_gerenciar_aluno_academia(id_academia):
     if not id_academia:
         return False
@@ -132,7 +144,7 @@ def _pode_gerenciar_aluno_academia(id_academia):
         return True
     if session.get("modo_painel") == "academia":
         try:
-            uid_acad = int(getattr(current_user, "id_academia", None) or 0)
+            uid_acad = int(_academia_do_gestor() or 0)
         except (TypeError, ValueError):
             uid_acad = 0
         if uid_acad == iac and (
@@ -742,7 +754,7 @@ def _montar_contexto_lista(so_aluno_id=None):
 
     # ACADEMIA / PROFESSOR → vê alunos da própria academia
     elif current_user.has_role("gestor_academia") or current_user.has_role("professor"):
-        _trecho, _params = filtro_alunos_da_academia(getattr(current_user, "id_academia", 0))
+        _trecho, _params = filtro_alunos_da_academia(_academia_do_gestor() or 0)
         query += f" AND {_trecho}"
         params.extend(_params)
 
@@ -823,7 +835,7 @@ def _montar_contexto_lista(so_aluno_id=None):
         if academia_filtro and academia_filtro in ids_acessiveis:
             _acad_turmas_id = academia_filtro
         elif modo == "academia":
-            _acad_turmas_id = getattr(current_user, "id_academia", None)
+            _acad_turmas_id = _academia_do_gestor()
         if _acad_turmas_id:
             cursor.execute(
                 "SELECT TurmaID AS turma_id, Nome AS turma_nome FROM turmas WHERE id_academia = %s ORDER BY Nome",
@@ -931,7 +943,7 @@ def _montar_contexto_lista(so_aluno_id=None):
             and not current_user.has_role("gestor_federacao")
             and (current_user.has_role("gestor_academia") or current_user.has_role("professor"))
         ):
-            _fin_acad = getattr(current_user, "id_academia", None)
+            _fin_acad = _academia_do_gestor()
         _fin_join = " LEFT JOIN mensalidades mfa ON mfa.id = ma.mensalidade_id" if _fin_acad else ""
         _fin_where = " AND mfa.id_academia = %s" if _fin_acad else ""
         _fin_params = [_fin_acad] if _fin_acad else []
@@ -1997,7 +2009,7 @@ def _montar_contexto_lista(so_aluno_id=None):
     # Planos de mensalidade da academia (para modal financeiro no modo academia)
     planos_mensalidades = []
     try:
-        academia_planos_id = academia_id_sel or getattr(current_user, "id_academia", None)
+        academia_planos_id = academia_id_sel or _academia_do_gestor()
         if academia_planos_id:
             conn2 = get_db_connection()
             cur2 = conn2.cursor(dictionary=True)
@@ -2014,7 +2026,7 @@ def _montar_contexto_lista(so_aluno_id=None):
     # Descontos da academia (para o campo de desconto na cobrança avulsa do modal financeiro)
     descontos_academia = []
     try:
-        academia_desc_id = academia_id_sel or getattr(current_user, "id_academia", None)
+        academia_desc_id = academia_id_sel or _academia_do_gestor()
         if academia_desc_id:
             conn3 = get_db_connection()
             cur3 = conn3.cursor(dictionary=True)
@@ -3089,7 +3101,7 @@ def cadastrar_aluno():
                 LEFT JOIN associacoes ass ON ass.id = ac.id_associacao
                 WHERE ac.id = %s
                 """,
-                (getattr(current_user, "id_academia", 0),),
+                (_academia_do_gestor() or 0,),
             )
         from blueprints.academia.routes import filtrar_academias_da_sessao
 
@@ -3183,7 +3195,7 @@ def cadastrar_aluno():
 
         observacoes = _clean_str(form.get("observacoes"))
 
-        id_academia = form.get("id_academia") or getattr(current_user, "id_academia", None)
+        id_academia = form.get("id_academia") or _academia_do_gestor()
         modalidades_ids_raw = request.form.getlist("aluno_modalidade_ids")
         # Validar: só aceitar modalidades ofertadas pela academia
         modalidades_ids = []
@@ -4309,7 +4321,7 @@ def editar_aluno(aluno_id):
         or (
             current_user.has_role("gestor_academia")
             and aluno_vinculado_a_academia(
-                cursor, aluno_id, getattr(current_user, "id_academia", None)
+                cursor, aluno_id, _academia_do_gestor()
             )
         )
         or (
@@ -4840,7 +4852,7 @@ def excluir_aluno(aluno_id):
         db.close()
         return redirect(url_for("alunos.lista_alunos"))
 
-    _gestor_acad = getattr(current_user, "id_academia", None)
+    _gestor_acad = _academia_do_gestor()
     _eh_principal = aluno["id_academia"] == _gestor_acad
     # O gestor pode excluir se o aluno é da sua academia — principal OU vínculo.
     pode_excluir = current_user.has_role("admin") or (
