@@ -157,15 +157,17 @@ def cadastro_associacao():
         logo_file = request.files.get("logo")
         modalidade_ids = [int(x) for x in request.form.getlist("modalidade_ids") if str(x).strip().isdigit()]
 
+        # Vínculo com federação é opcional e só o admin escolhe (pode ligar
+        # depois na edição). O gestor de federação cadastra dentro da própria.
         if current_user.has_role("admin"):
-            id_federacao = request.form.get("id_federacao")
-        else:
+            id_federacao = (request.form.get("id_federacao") or "").strip() or None
+        elif current_user.has_role("gestor_federacao"):
             id_federacao = id_federacao_padrao
+        else:
+            id_federacao = None
 
         if not nome:
             flash("Informe o nome da associação.", "danger")
-        elif not id_federacao:
-            flash("Selecione a federação da associação.", "danger")
         else:
             cur.execute("""
                 INSERT INTO associacoes (nome, responsavel, email, telefone, cep, rua, numero, complemento, bairro, cidade, uf, id_federacao)
@@ -204,7 +206,7 @@ def cadastro_associacao():
     return render_template(
         "associacoes/cadastro_associacao.html",
         federacoes=federacoes,
-        id_federacao_selecionada=id_federacao_padrao,
+        id_federacao_selecionada=None,
         back_url=back_url,
         modalidades=modalidades,
     )

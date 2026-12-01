@@ -1,0 +1,77 @@
+{% extends "base_app.html" %}
+{% from 'components/ui.html' import voltar, pill %}
+{% from 'saas/_macros.html' import brl %}
+{% set menu_ativo = 'assinaturas' %}
+{% block title %}Assinaturas do sistema{% endblock %}
+{% block pagina_titulo %}Assinaturas do sistema{% endblock %}
+{% block pagina_subtitulo %}Mensalidade que cada academia paga pelo uso da plataforma, com baixa automática. Abaixo o padrão; cada academia pode ter conta, meio de pagamento e vencimento próprios (botão Configurar).{% endblock %}
+{% block extra_css %}
+{% include 'saas/_estilo.html' %}
+<style>
+  .sa-linha { display:grid; gap:.5rem; align-items:center; padding:.55rem 0; border-bottom:1px solid var(--u-border);
+              grid-template-columns: minmax(0,1.5fr) 120px 90px 140px minmax(0,1.3fr) auto; }
+  .sa-linha:last-child { border-bottom:0; }
+  .sa-cfg { display:grid; gap:1rem; grid-template-columns: minmax(0,2fr) 1fr 1fr auto; align-items:end; padding:1rem; }
+  @media (max-width: 900px) {
+    .sa-linha { grid-template-columns: minmax(0,1.5fr) 110px 80px auto; }
+    .sa-opc { display:none; }
+    .sa-cfg { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="lst-quadro mb-3">
+  <header class="lst-quadro__topo"><h2 class="lst-quadro__titulo">Padrão</h2>
+    <span class="lst-quadro__meta">
+      {% if recebedora %}Recebe em {{ recebedora.nome }} · {{ gateways.get(recebedora.ativo, recebedora.ativo) }}
+      {% else %}<span class="text-danger">Conta padrão sem meio de pagamento configurado</span>{% endif %}
+    </span></header>
+  <form method="POST" class="sa-cfg">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="acao" value="config">
+    <label>Conta de recebimento padrão
+      <select name="academia_recebedora_id" class="u-campo__controle">
+        {% for c in contas %}<option value="{{ c.id }}" {% if c.id == cfg.academia_recebedora_id %}selected{% endif %}>{{ c.nome }} — {{ c.meios|map('upper')|join(', ') }}</option>{% endfor %}
+      </select></label>
+    <label>Dia do vencimento
+      <input type="number" min="1" max="28" name="dia_vencimento" value="{{ cfg.dia_vencimento }}" class="u-campo__controle"></label>
+    <label>Avisar com (dias antes)
+      <input type="number" min="0" max="30" name="dias_aviso" value="{{ cfg.dias_aviso }}" class="u-campo__controle"></label>
+    <button type="submit" class="u-btn">Salvar</button>
+  </form>
+</section>
+
+<section class="lst-quadro">
+  <header class="lst-quadro__topo"><h2 class="lst-quadro__titulo">Academias</h2>
+    <span class="lst-quadro__meta">{{ linhas|selectattr('ativo')|list|length }} com assinatura ligada</span></header>
+  <div style="padding:.25rem 1rem 1rem">
+    <div class="sa-linha lst-cab">
+      <div>Academia</div><div>Valor mensal</div><div>Ligada</div><div class="sa-opc">Início</div>
+      <div class="sa-opc">Cobrança · situação</div><div class="lst-fim">Ações</div>
+    </div>
+    {% for l in linhas %}
+    <form method="POST" class="sa-linha">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="acao" value="assinatura">
+      <input type="hidden" name="academia_id" value="{{ l.id }}">
+      <div class="lst-corta"><a class="lst-nome" href="{{ url_for('saas.admin_academia', academia_id=l.id) }}">{{ l.nome }}</a></div>
+      <div><input type="text" inputmode="decimal" name="valor" class="u-campo__controle" placeholder="0,00"
+                  value="{{ ('%.2f'|format(l.valor))|replace('.', ',') if l.valor else '' }}" aria-label="Valor mensal de {{ l.nome }}"></div>
+      <label class="d-flex align-items-center gap-1"><input type="checkbox" name="ativo" value="1" {% if l.ativo %}checked{% endif %}> Sim</label>
+      <div class="sa-opc"><input type="date" name="inicio" class="u-campo__controle" value="{{ l.inicio or '' }}" aria-label="Início"></div>
+      <div class="sa-opc lst-sub">
+        <div>{% if l.personalizada %}<i class="bi bi-sliders" title="Configuração própria"></i> {% endif %}dia {{ l.dia }} · {{ l.conta or '—' }}{% if l.meio %} · {{ l.meio }}{% endif %}</div>
+        {% if l.atrasadas %}{{ pill(l.atrasadas|string ~ ' atrasada(s)', 'danger') }}{% endif %}
+        {% if l.proximo %}próx. {{ l.proximo.strftime('%d/%m') }}{% elif l.ativo %}em dia{% else %}—{% endif %}
+        {% if l.ultimo_pagamento %} · pago {{ l.ultimo_pagamento.strftime('%d/%m') }}{% endif %}
+      </div>
+      <div class="lst-fim d-flex gap-1">
+        <button type="submit" class="u-btn u-btn--pequeno">Salvar</button>
+        <a href="{{ url_for('saas.admin_academia', academia_id=l.id) }}" class="u-btn u-btn--pequeno u-btn--fantasma" title="Configurar e ver faturas">Configurar</a>
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

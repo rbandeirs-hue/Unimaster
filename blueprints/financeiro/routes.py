@@ -3255,6 +3255,17 @@ def webhook_asaas():
                     (payment_id,),
                 )
                 rec = cur.fetchone()
+            # Assinatura do sistema (fatura da plataforma).
+            if not rec:
+                try:
+                    cur.execute("SELECT id FROM saas_fatura WHERE payment_id=%s LIMIT 1", (str(payment_id),))
+                    _rs = cur.fetchone()
+                except Exception:
+                    _rs = None
+                if _rs:
+                    conn.close()
+                    _baixar_saas(_rs["id"], pay.get("value"), "Asaas")
+                    return jsonify({"ok": True})
             # Cobrança familiar (um pagamento para vários irmãos).
             if not rec:
                 _ext_g = str(pay.get("externalReference") or "")
@@ -3353,6 +3364,12 @@ def _baixar_cobranca_paga(origem, registro_id, valor_pago, gateway_nome):
     """
     # Todo aviso de pagamento fica registrado com o que aconteceu: é a trilha
     # do lado do gateway para a tela Caixa › Conferência.
+    # Assinatura do sistema: não é dinheiro da academia, não entra na conferência
+    # nem vira receita — só a fatura muda de status.
+    if origem == "saas":
+        _baixar_saas(registro_id, valor_pago, gateway_nome)
+        return
+
     from utils import conferencia_gateway as _cg
     _ev = _cg.registrar(gateway_nome, origem, registro_id, valor_pago)
 
@@ -3465,6 +3482,17 @@ def _achar_cobranca_por_payment_id(payment_id, gateway):
                 return ("grupo", r["id"], r["id_academia"])
         except Exception:
             pass  # tabela ainda não migrada
+        # Assinatura do sistema: confirmada com as credenciais da conta recebedora.
+        try:
+            cur.execute(
+                "SELECT id, recebedora_id FROM saas_fatura WHERE payment_id = %s LIMIT 1",
+                (str(payment_id),),
+            )
+            r = cur.fetchone()
+            if r:
+                return ("saas", r["id"], r["recebedora_id"])
+        except Exception:
+            pass
         return (None, None, None)
     finally:
         conn.close()
@@ -3858,7 +3886,7 @@ def webhook_infinitepay():
     if not order_nsu or "-" not in order_nsu:
         return jsonify({"ok": True})
     origem, _, rid = order_nsu.rpartition("-")
-    if origem not in ("mensalidade", "avulsa", "precadastro", "grupo") or not rid.isdigit():
+    if origem not in ("mensalidade", "avulsa", "precadastro", "grupo", "saas") or not rid.isdigit():
         return jsonify({"ok": True})
     rid = int(rid)
 
@@ -3875,6 +3903,8 @@ def webhook_infinitepay():
         try:
             if origem == "precadastro":
                 _baixar_matricula_paga(precad_id=rid)
+            elif origem == "saas":
+                _baixar_saas(rid, _valor_plausivel(origem, rid, valor_pago))
             else:
                 _baixar_cobranca_paga(origem, rid, _valor_plausivel(origem, rid, valor_pago),
                                       "InfinitePay")
@@ -3912,7 +3942,7 @@ def _valor_plausivel(origem, registro_id, valor_pago):
     if valor_pago is None or valor_pago <= 0:
         return None
     tabela = {"mensalidade": "mensalidade_aluno", "avulsa": "cobranca_avulsa",
-              "grupo": "cobranca_grupo"}.get(origem)
+              "grupo": "cobranca_grupo", "saas": "saas_fatura"}.get(origem)
     if not tabela:
         return valor_pago
     conn = get_db_connection()
@@ -3940,7 +3970,7 @@ def _infinitepay_confirmar(order_nsu, transaction_nsu, slug):
     if not order_nsu or "-" not in str(order_nsu):
         return False, None, None
     origem, _, rid = str(order_nsu).rpartition("-")
-    if origem not in ("mensalidade", "avulsa", "precadastro", "grupo") or not rid.isdigit():
+    if origem not in ("mensalidade", "avulsa", "precadastro", "grupo", "saas") or not rid.isdigit():
         return False, None, None
     rid = int(rid)
 
@@ -3961,6 +3991,8 @@ def _infinitepay_confirmar(order_nsu, transaction_nsu, slug):
     try:
         if origem == "precadastro":
             _baixar_matricula_paga(precad_id=rid)
+        elif origem == "saas":
+            _baixar_saas(rid, _valor_plausivel(origem, rid, res.get("valor")))
         else:
             _baixar_cobranca_paga(origem, rid, res.get("valor"), "InfinitePay")
     except Exception as e:                                           # noqa: BLE001
@@ -3978,6 +4010,10 @@ def _academia_da_cobranca(origem, rid):
         "avulsa": "SELECT id_academia FROM cobranca_avulsa WHERE id = %s",
         "precadastro": "SELECT academia_id AS id_academia FROM pre_cadastro WHERE id = %s",
         "grupo": "SELECT id_academia FROM cobranca_grupo WHERE id = %s",
+        # Assinatura do sistema: o link é gerado na conta da academia recebedora,
+        # então é o handle dela que confirma o pagamento.
+        "saas": """SELECT COALESCE(f.recebedora_id, c.academia_recebedora_id) AS id_academia
+                   FROM saas_fatura f JOIN saas_config c ON c.id = 1 WHERE f.id = %s""",
     }
     sql = consultas.get(origem)
     if not sql:
@@ -3994,6 +4030,47 @@ def _academia_da_cobranca(origem, rid):
         conn.close()
 
 
+def _baixar_saas(fatura_id, valor, forma="InfinitePay"):
+    """Baixa da assinatura do sistema (utils/saas.py). Não lança receita."""
+    from utils import saas
+    try:
+        valor = float(valor) if valor else None
+    except (TypeError, ValueError):
+        valor = None
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        if saas.baixar(cur, fatura_id, valor, forma):
+            current_app.logger.info("Assinatura do sistema: fatura %s paga (%s).", fatura_id, forma)
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+
+def saas_gateway_configurado(cfg, nome):
+    """A conta tem o meio `nome` configurado (independe de ser o ativo dela)?"""
+    return bool(cfg) and _gateway_ativo(dict(cfg, gateway_pagamento=nome)) == nome
+
+
+def saas_emitir(recebedora_id, gateway, fatura, pagador):
+    """Emite a cobrança da assinatura na conta recebedora, no meio pedido (ou no
+    ativo dela). Usado por utils.saas.emitir."""
+    cfg = _gateway_config_academia(recebedora_id)
+    if not cfg:
+        raise RuntimeError("Conta de recebimento não encontrada.")
+    if gateway:
+        if not saas_gateway_configurado(cfg, gateway):
+            raise RuntimeError(f"A conta recebedora não tem {gateway} configurado.")
+        cfg = dict(cfg, gateway_pagamento=gateway)
+    descricao = (f"Assinatura do sistema {fatura['competencia'].strftime('%m/%Y')}"
+                 f" - {fatura.get('academia_nome') or ''}").strip(" -")
+    return _emitir_cobranca_online_bruto(
+        cfg, "PIX", nome=pagador.get("nome"), cpf=pagador.get("cpf"), email=pagador.get("email"),
+        telefone=pagador.get("telefone"), valor=float(fatura["valor"]), vencimento=fatura["vencimento"],
+        descricao=descricao, origem="saas", registro_id=fatura["id"])
+
+
 @bp_financeiro.route("/pagamento/infinitepay/retorno", methods=["GET"])
 def infinitepay_retorno():
     """Para onde a InfinitePay manda o pagador depois do checkout.
@@ -4007,6 +4084,12 @@ def infinitepay_retorno():
     transaction_nsu = request.args.get("transaction_nsu") or ""
     recibo = request.args.get("receipt_url") or ""
     pago, origem, rid = _infinitepay_confirmar(order_nsu, transaction_nsu, slug)
+    if origem == "saas":
+        # Quem paga a assinatura é o gestor, logado: volta para a tela dela.
+        flash("Pagamento confirmado. Obrigado!" if pago else
+              "Pagamento em processamento: a baixa entra assim que a InfinitePay confirmar.",
+              "success" if pago else "info")
+        return redirect(url_for("saas.minha"))
     if not pago and order_nsu:
         current_app.logger.info(
             "Retorno InfinitePay sem confirmação: order_nsu=%r slug=%r transaction_nsu=%r",
@@ -4112,7 +4195,7 @@ def _cora_referencia_do_code(code):
     code = str(code or "")
     if "-" in code:
         origem, _, rid = code.rpartition("-")
-        if origem in ("mensalidade", "avulsa", "precadastro", "grupo") and rid.isdigit():
+        if origem in ("mensalidade", "avulsa", "precadastro", "grupo", "saas") and rid.isdigit():
             return origem, int(rid)
     return None, None
 

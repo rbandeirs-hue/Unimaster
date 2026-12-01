@@ -1071,7 +1071,7 @@
                 <a href="{{ url_voltar(back_url) }}" class="sh__btn"><i class="bi bi-arrow-left"></i> Voltar</a>
                 {% if aluno.ativo %}
                 <button type="submit" form="formStatusAluno" class="sh__btn ed-perigo"
-                        data-confirmar="Desativar {{ aluno.nome }}? O aluno sai das listagens ativas.">
+                        data-confirmar="Desativar {{ aluno.nome }}? O aluno sai das listagens ativas e as mensalidades em aberto que vencem depois de hoje são canceladas.">
                     Desativar aluno
                 </button>
                 {% else %}

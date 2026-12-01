@@ -5,7 +5,6 @@ from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import check_password_hash, generate_password_hash
 from config import get_db_connection
 from .user_model import Usuario
-from utils.contexto_logo import buscar_logo_url
 from utils import dominio_academia
 from utils.email_utils import enviar_email_redefinicao_senha
 from datetime import datetime, timedelta
@@ -107,22 +106,6 @@ def _mensagem_falha(ip: str) -> str:
 def _limpar_falhas(ip: str):
     session.pop(_chave_brute(ip), None)
     session.modified = True
-
-
-def _get_login_logo():
-    """Retorna URL da logo para a tela de login (primeira federação ou academia)."""
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor(dictionary=True)
-        cur.execute("SELECT id FROM federacoes ORDER BY nome LIMIT 1")
-        row = cur.fetchone()
-        cur.close()
-        conn.close()
-        if row:
-            return buscar_logo_url("federacao", row["id"])
-    except Exception:
-        pass
-    return None
 
 
 # =======================================================

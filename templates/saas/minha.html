@@ -1,0 +1,54 @@
+{% extends "base_academia.html" %}
+{% from 'components/ui.html' import badge_status, vazio %}
+{% from 'saas/_macros.html' import linha, brl %}
+{% set menu_ativo = 'assinatura' %}
+{% block title %}Assinatura do sistema{% endblock %}
+{% block pagina_titulo %}Assinatura do sistema{% endblock %}
+{% block pagina_subtitulo %}Mensalidade de uso da plataforma{% if academia_saas %} · {{ academia_saas.nome }}{% endif %}. A baixa é automática ao pagar pelo link.{% endblock %}
+{% block extra_css %}{% include 'saas/_estilo.html' %}{% endblock %}
+
+{% block content %}
+{% if not assinatura or not assinatura.ativo %}
+  {% if historico %}
+  <div class="sh__aviso-contexto"><i class="bi bi-info-circle"></i> A assinatura desta academia está desligada. Abaixo, o histórico.</div>
+  {% else %}
+  {{ vazio('Esta academia ainda não tem assinatura do sistema cadastrada.', icone='bi-receipt') }}
+  {% endif %}
+{% endif %}
+
+{% if proxima %}
+<section class="lst-quadro mb-3">
+  <div class="ss-destaque">
+    <div>
+      <div class="ss-rotulo">{{ 'Em atraso desde' if proxima.atrasada else 'Próximo vencimento' }}</div>
+      <div class="ss-valor">{{ proxima.vencimento.strftime('%d/%m/%Y') }}</div>
+      <div class="lst-sub">Referente a {{ proxima.competencia.strftime('%m/%Y') }} · {{ badge_status('atrasado' if proxima.atrasada else 'pendente') }}</div>
+    </div>
+    <div>
+      <div class="ss-rotulo">Valor</div>
+      <div class="ss-valor">{{ brl(proxima.valor) }}</div>
+      {% if em_aberto|length > 1 %}<div class="lst-sub">{{ em_aberto|length }} faturas em aberto</div>{% endif %}
+    </div>
+    <form method="POST" action="{{ url_for('saas.pagar', fatura_id=proxima.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="u-btn u-btn--primario"><i class="bi bi-credit-card me-1"></i> Pagar agora</button>
+      <div class="lst-sub mt-1">PIX, boleto ou cartão, conforme o meio da academia</div>
+    </form>
+  </div>
+</section>
+{% elif assinatura and assinatura.ativo %}
+<div class="sh__aviso-contexto"><i class="bi bi-check-circle"></i> Tudo em dia. Nenhuma fatura em aberto.</div>
+{% endif %}
+
+{% if historico %}
+<section class="lst-quadro">
+  <header class="lst-quadro__topo"><h2 class="lst-quadro__titulo">Histórico de pagamentos</h2>
+    <span class="lst-quadro__meta">{{ historico|selectattr('status', 'equalto', 'pago')|list|length }} paga(s)</span></header>
+  <div style="padding:.25rem 1rem 1rem">
+    {% for f in historico %}
+      {{ linha(f) }}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

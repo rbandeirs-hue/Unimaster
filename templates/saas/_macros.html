@@ -1,0 +1,20 @@
+{# Linha do histórico de faturas, para a academia e para o administrador.
+   Com {% call %}, o conteúdo vai na última coluna (ações). #}
+{% from 'components/ui.html' import badge_status %}
+{% macro brl(v) %}R$ {{ '{:,.2f}'.format(v or 0).replace(',', 'X').replace('.', ',').replace('X', '.') }}{% endmacro %}
+{% macro linha(f) %}
+<div class="ss-linha">
+  <div><strong>{{ f.competencia.strftime('%m/%Y') }}</strong>
+    <div class="lst-sub">vence {{ f.vencimento.strftime('%d/%m/%Y') }}</div></div>
+  <div>{{ brl(f.valor) }}</div>
+  <div>{{ badge_status('atrasado' if f.atrasada else f.status) }}</div>
+  <div class="lst-sub">
+    {% if f.status == 'pago' %}
+      Pago em {{ f.pago_em.strftime('%d/%m/%Y') }} · {{ f.forma or '—' }}{% if f.valor_pago and f.valor_pago != f.valor %} · {{ brl(f.valor_pago) }}{% endif %}
+    {% elif f.status == 'pendente' %}
+      {% if f.atrasada %}{{ -f.dias }} dia(s) em atraso{% elif f.dias == 0 %}vence hoje{% else %}faltam {{ f.dias }} dia(s){% endif %}
+    {% else %}—{% endif %}
+  </div>
+  <div class="lst-fim">{% if caller %}{{ caller() }}{% endif %}</div>
+</div>
+{% endmacro %}

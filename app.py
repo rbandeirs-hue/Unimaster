@@ -56,6 +56,7 @@ from blueprints.exame_faixa import bp_exame_faixa
 from blueprints.aula_particular import bp_aula_particular
 from blueprints.chamada_foto import bp_chamada_foto
 from blueprints.cronometro.routes import bp_cronometro
+from blueprints.saas.routes import bp_saas
 from blueprints.cronometro.tv import bp_cronometro_tv
 
 # 🔹 Modelo de Usuário (flask-login)
@@ -854,6 +855,23 @@ def injetar_shell():
     except Exception as e:
         app.logger.info("Módulo de estoque indisponível (%s)", e)
 
+    # Assinatura do sistema: aviso de vencimento no topo, só para o gestor da
+    # academia em foco. Falha aqui nunca derruba a tela.
+    ctx["saas_aviso"] = None
+    if modo == "academia" and ctx.get("academia_id"):
+        try:
+            if current_user.has_role("gestor_academia") or current_user.has_role("admin"):
+                from config import get_db_connection as _gdb2
+                from utils import saas as _saas
+                _c = _gdb2(); _cur = _c.cursor(dictionary=True)
+                try:
+                    ctx["saas_aviso"] = _saas.aviso(_cur, ctx["academia_id"])
+                    _c.commit()
+                finally:
+                    _cur.close(); _c.close()
+        except Exception as e:
+            app.logger.info("Aviso da assinatura indisponível (%s)", e)
+
     # Quais modalidades valem para o menu deste usuário agora. É o que o
     # administrador liga e desliga na tela de menu por modalidade.
     #
@@ -1126,6 +1144,7 @@ app.register_blueprint(bp_exame_faixa)   # Exame de faixa — programa, preços,
 app.register_blueprint(bp_aula_particular)  # Aula particular — combinado por aluno e registro de cada aula
 app.register_blueprint(bp_chamada_foto)     # Chamada por foto — consentimento, liga/desliga e descritores
 app.register_blueprint(bp_cronometro)       # Cronômetro de treino — rounds e descanso na tela do tatame
+app.register_blueprint(bp_saas)  # Assinatura do sistema (academia paga pelo uso da plataforma)
 app.register_blueprint(bp_cronometro_tv)    # /tv — cronômetro na TV, comandado pelo celular (sem login)
 
 try:

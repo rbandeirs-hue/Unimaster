@@ -1,0 +1,13 @@
+<style>
+  .ss-linha { display:grid; gap:.5rem; grid-template-columns: 1fr 110px 110px minmax(0,1.4fr) auto;
+              align-items:center; padding:.6rem 0; border-bottom:1px solid var(--u-border); }
+  .ss-linha:last-child { border-bottom:0; }
+  .ss-destaque { display:flex; flex-wrap:wrap; gap:1rem 2rem; align-items:center; justify-content:space-between;
+                 padding:1.1rem 1.25rem; }
+  .ss-destaque .ss-valor { font-size:1.6rem; font-weight:700; line-height:1.1; }
+  .ss-destaque .ss-rotulo { font-size:.8rem; color:var(--sh-ink-soft); text-transform:uppercase; letter-spacing:.03em; }
+  @media (max-width: 720px) {
+    .ss-linha { grid-template-columns: 1fr auto; }
+    .ss-linha > :nth-child(2), .ss-linha > :nth-child(4) { display:none; }
+  }
+</style>

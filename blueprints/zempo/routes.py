@@ -1004,12 +1004,11 @@ def configuracao():
             nova_senha = (request.form.get("zempo_senha") or "").strip()
             cur.execute(
                 """UPDATE associacoes
-                   SET zempo_codigo=%s, zempo_clube_id=%s, zempo_federacao_id=%s,
+                   SET zempo_codigo=%s, zempo_clube_id=%s,
                        zempo_habilitado=%s
                    WHERE id=%s""",
                 ((request.form.get("zempo_codigo") or "").strip(),
                  (request.form.get("zempo_clube_id") or "").strip(),
-                 (request.form.get("zempo_federacao_id") or "").strip(),
                  1 if request.form.get("zempo_habilitado") else 0,
                  id_associacao))
             # A senha só é sobrescrita quando um novo valor é digitado.

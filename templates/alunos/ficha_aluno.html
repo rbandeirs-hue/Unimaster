@@ -420,7 +420,7 @@
             {{ rotulo('Turma', turmas_aluno|map(attribute='nome')|join(' · ') if turmas_aluno else None) }}
             {{ rotulo('Matrícula', '%04d'|format(aluno.id) ~ (' · desde ' ~ aluno.data_matricula.strftime('%d/%m/%Y') if aluno.data_matricula else '')) }}
             {{ rotulo('Associação', aluno.associacao_nome) }}
-            {{ rotulo('Federação', aluno.federacao_nome) }}
+            {% if current_user.has_role('admin') and aluno.federacao_nome %}{{ rotulo('Federação', aluno.federacao_nome) }}{% endif %}
           </div>
         </div>
       </section>

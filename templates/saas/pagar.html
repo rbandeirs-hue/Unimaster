@@ -1,0 +1,26 @@
+{% extends "base_academia.html" %}
+{% from 'components/ui.html' import voltar %}
+{% from 'saas/_macros.html' import brl %}
+{% set menu_ativo = 'assinatura' %}
+{% block title %}Pagar assinatura{% endblock %}
+{% block pagina_titulo %}Pagar assinatura {{ f.competencia.strftime('%m/%Y') }}{% endblock %}
+{% block pagina_subtitulo %}{{ brl(f.valor) }} · vence {{ f.vencimento.strftime('%d/%m/%Y') }}{% if meio %} · {{ meio }}{% endif %}. A baixa é automática.{% endblock %}
+{% block pagina_acoes %}{{ voltar(url_for('saas.minha')) }}{% endblock %}
+{% block content %}
+<section class="lst-quadro" style="max-width:520px">
+  <div style="padding:1.25rem;text-align:center">
+    {% if qr %}<img src="data:image/png;base64,{{ qr }}" alt="QR Code PIX" style="width:240px;height:240px">{% endif %}
+    {% if f.pix_copia_cola %}
+    <label class="d-block text-start mt-3">PIX copia e cola
+      <textarea id="pix" class="u-campo__controle" rows="3" readonly>{{ f.pix_copia_cola }}</textarea></label>
+    <button type="button" class="u-btn mt-2" onclick="navigator.clipboard.writeText(document.getElementById('pix').value);this.textContent='Copiado!'">
+      <i class="bi bi-clipboard"></i> Copiar código</button>
+    {% endif %}
+    {% if f.link %}
+    <div class="mt-3"><a href="{{ f.link }}" target="_blank" rel="noopener" class="u-btn u-btn--primario">
+      <i class="bi bi-box-arrow-up-right"></i> Abrir boleto / página de pagamento</a></div>
+    {% endif %}
+    <p class="lst-sub mt-3 mb-0">Depois de pagar, a fatura muda para paga sozinha em alguns instantes.</p>
+  </div>
+</section>
+{% endblock %}

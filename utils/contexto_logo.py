@@ -137,13 +137,7 @@ def get_contexto_logo_e_nome(current_user, session):
                     return logo, ac["nome"] or "Academia", "academia"
             return None, "Visitante", None
 
-        # Admin sem contexto específico: tentar primeira federação
-        if modo == "admin":
-            cur.execute("SELECT id, nome FROM federacoes ORDER BY nome LIMIT 1")
-            row = cur.fetchone()
-            if row:
-                logo = buscar_logo_url("federacao", row["id"])
-                return logo, row["nome"] or "Sistema", "federacao"
+        # Admin sem contexto específico: marca do sistema (não a de uma federação).
     finally:
         cur.close()
         conn.close()

@@ -3,7 +3,7 @@
 {% block title %}Cadastro de Academia{% endblock %}
 
 {% block pagina_titulo %}Cadastrar Academia{% endblock %}
-{% block pagina_subtitulo %}{% if modo_associacao|default(False) and associacao_nome %} Nova academia em {{ associacao_nome }}. {% elif pode_independente %} Vincule a uma associação ou deixe como <strong>independente</strong> — academia que não pertence a federação nenhuma. {% else %} Preencha os dados para registrar uma nova academia. {% endif %}{% endblock %}
+{% block pagina_subtitulo %}{% if modo_associacao|default(False) and associacao_nome %} Nova academia em {{ associacao_nome }}. {% elif pode_independente %} Vincule a uma associação ou deixe como <strong>independente</strong>. {% else %} Preencha os dados para registrar uma nova academia. {% endif %}{% endblock %}
 
 {% block pagina_acoes %}{{ voltar(back_url or get_back_url_default()) }}{% endblock %}
 
@@ -175,8 +175,7 @@
             <div class="form-text">A academia será vinculada à sua associação.</div>
             {% else %}
             {# Quem administra o sistema pode cadastrar academia INDEPENDENTE,
-               sem associação nenhuma — é o caso de quem compra o sistema sem
-               pertencer a federação. O gestor de associação continua obrigado
+               sem associação nenhuma. O gestor de associação continua obrigado
                a vincular à própria associação. #}
             <label for="id_associacao" class="form-label">
                 Associação
@@ -200,7 +199,7 @@
             </select>
             {% if pode_independente %}
             <div class="form-text">
-                A academia independente não aparece para federação nem associação:
+                A academia independente não aparece para nenhuma associação:
                 quem a administra é o gestor vinculado a ela.
             </div>
             {% endif %}

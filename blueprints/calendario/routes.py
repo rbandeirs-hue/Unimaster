@@ -1817,7 +1817,7 @@ def sincronizar_pdf():
                 if nivel == 'associacao' and importados > 0:
                     flash(f'{importados} evento(s) importado(s) e sincronizados na associação e em todas as academias vinculadas!', 'success')
                 else:
-                    flash(f'{importados} evento(s) importado(s) do calendário FPJU com sucesso!', 'success')
+                    flash(f'{importados} evento(s) importado(s) do calendário com sucesso!', 'success')
             except Exception as e:
                 conn.rollback()
                 flash(f'Erro ao importar eventos: {str(e)}', 'danger')

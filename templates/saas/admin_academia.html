@@ -1,0 +1,73 @@
+{% extends "base_app.html" %}
+{% from 'components/ui.html' import voltar, vazio %}
+{% from 'saas/_macros.html' import linha, brl %}
+{% set menu_ativo = 'assinaturas' %}
+{% block title %}Assinatura · {{ academia.nome }}{% endblock %}
+{% block pagina_titulo %}Assinatura · {{ academia.nome }}{% endblock %}
+{% block pagina_subtitulo %}
+  {% if assinatura and assinatura.ativo %}{{ brl(assinatura.valor) }} por mês desde {{ assinatura.inicio.strftime('%d/%m/%Y') if assinatura.inicio else '—' }}.
+  {% else %}Assinatura desligada.{% endif %}
+  {% if proxima %} Próximo vencimento: {{ proxima.vencimento.strftime('%d/%m/%Y') }}.{% endif %}
+{% endblock %}
+{% block pagina_acoes %}{{ voltar(url_for('saas.admin_lista')) }}{% endblock %}
+{% block extra_css %}{% include 'saas/_estilo.html' %}{% endblock %}
+
+{% block content %}
+<section class="lst-quadro mb-3">
+  <header class="lst-quadro__topo"><h2 class="lst-quadro__titulo">Cobrança desta academia</h2>
+    <span class="lst-quadro__meta">Em branco = usa o padrão</span></header>
+  <form method="POST" class="sa-cfg" style="display:grid;gap:1rem;grid-template-columns:minmax(0,2fr) minmax(0,1.6fr) 1fr 1fr auto;align-items:end;padding:1rem">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="acao" value="config">
+    <label>Conta de recebimento
+      <select name="academia_recebedora_id" class="u-campo__controle">
+        <option value="">Padrão{% for c in contas if c.id == padrao.academia_recebedora_id %} ({{ c.nome }}){% endfor %}</option>
+        {% for c in contas %}<option value="{{ c.id }}" {% if assinatura and assinatura.academia_recebedora_id == c.id %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+      </select></label>
+    <label>Meio de pagamento
+      <select name="gateway" class="u-campo__controle">
+        <option value="">O ativo da conta</option>
+        {% for k, v in gateways.items() %}<option value="{{ k }}" {% if assinatura and assinatura.gateway == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select></label>
+    <label>Dia do vencimento
+      <input type="number" min="1" max="28" name="dia_vencimento" class="u-campo__controle" placeholder="{{ padrao.dia_vencimento }}"
+             value="{{ assinatura.dia_vencimento if assinatura and assinatura.dia_vencimento else '' }}"></label>
+    <label>Avisar (dias antes)
+      <input type="number" min="0" max="30" name="dias_aviso" class="u-campo__controle" placeholder="{{ padrao.dias_aviso }}"
+             value="{{ assinatura.dias_aviso if assinatura and assinatura.dias_aviso is not none else '' }}"></label>
+    <button type="submit" class="u-btn">Salvar</button>
+  </form>
+  <p class="lst-sub" style="padding:0 1rem 1rem;margin:0">
+    Em uso: dia {{ config.dia_vencimento }}, aviso {{ config.dias_aviso }} dia(s) antes{% for c in contas if c.id == config.academia_recebedora_id %}, recebe em {{ c.nome }} ({{ c.meios|map('upper')|join(', ') }}){% endfor %}.
+    O meio precisa estar configurado na conta escolhida.
+  </p>
+</section>
+
+{% if historico %}
+<section class="lst-quadro">
+  <header class="lst-quadro__topo"><h2 class="lst-quadro__titulo">Faturas</h2>
+    <span class="lst-quadro__meta">{{ em_aberto|length }} em aberto</span></header>
+  <div style="padding:.25rem 1rem 1rem">
+    {% for f in historico %}
+      {% call linha(f) %}
+        <form method="POST" class="d-inline-flex gap-1 align-items-center">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="fatura_id" value="{{ f.id }}">
+          {% if f.status == 'pendente' %}
+            <input type="text" name="valor" inputmode="decimal" class="u-campo__controle" style="width:90px"
+                   placeholder="{{ ('%.2f'|format(f.valor))|replace('.', ',') }}" aria-label="Valor recebido">
+            <button name="acao" value="baixar" class="u-btn u-btn--pequeno" data-confirmar="Registrar pagamento manual de {{ f.competencia.strftime('%m/%Y') }}?">Dar baixa</button>
+            <button name="acao" value="cancelar" class="u-btn u-btn--pequeno u-btn--fantasma" data-confirmar="Cancelar a fatura de {{ f.competencia.strftime('%m/%Y') }}?">Cancelar</button>
+            {% if f.link or f.pix_copia_cola %}<a href="{{ url_for('saas.pagar', fatura_id=f.id) }}" target="_blank" rel="noopener" class="u-btn u-btn--pequeno u-btn--fantasma" title="Cobrança emitida{% if f.gateway %} ({{ f.gateway }}){% endif %}"><i class="bi bi-link-45deg"></i></a>{% endif %}
+          {% else %}
+            <button name="acao" value="reabrir" class="u-btn u-btn--pequeno u-btn--fantasma" data-confirmar="Reabrir a fatura de {{ f.competencia.strftime('%m/%Y') }}?">Reabrir</button>
+          {% endif %}
+        </form>
+      {% endcall %}
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+  {{ vazio('Nenhuma fatura ainda. Ligue a assinatura e informe o valor na lista de academias.', href=url_for('saas.admin_lista'), acao='Voltar à lista', icone='bi-receipt') }}
+{% endif %}
+{% endblock %}

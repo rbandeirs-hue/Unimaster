@@ -90,27 +90,25 @@
                     </div>
                 </div>
 
+                {# Federação: vínculo opcional, só o administrador vê e altera. #}
+                {% if current_user.has_role('admin') and federacoes %}
                 <div class="mb-4">
-                    <label for="id_federacao" class="form-label fw-semibold">Federação <span class="text-danger">*</span></label>
-                    {% if federacoes %}
-                    <select id="id_federacao" name="id_federacao" class="u-campo__controle" required {% if not current_user.has_role('admin') %}disabled{% endif %}>
+                    <label for="id_federacao" class="form-label fw-semibold">Federação <span class="text-muted fw-normal">(opcional)</span></label>
+                    <select id="id_federacao" name="id_federacao" class="u-campo__controle">
+                        <option value="" {% if not associacao.id_federacao %}selected{% endif %}>Sem federação</option>
                         {% for federacao in federacoes %}
                         <option value="{{ federacao.id }}" {% if federacao.id == associacao.id_federacao %}selected{% endif %}>
                             {{ federacao.nome }}
                         </option>
                         {% endfor %}
                     </select>
-                    {% if not current_user.has_role('admin') %}
-                    <input type="hidden" name="id_federacao" value="{{ associacao.id_federacao }}">
-                    {% endif %}
-                    {% else %}
-                    <div class="alert alert-warning mb-0">Nenhuma federação disponível para vincular.</div>
-                    {% endif %}
+                    <div class="form-text">Visível só para o administrador.</div>
                 </div>
+                {% endif %}
 
                 <div class="mb-4">
                     <label class="form-label fw-semibold">Modalidades oferecidas</label>
-                    <p class="small text-muted">Associação pode habilitar modalidades não ofertadas pela federação.</p>
+                    <p class="small text-muted">Selecione as modalidades que a associação oferece.</p>
                     <div class="d-flex flex-wrap gap-2">
                         {% for m in modalidades %}
                         <div class="form-check">

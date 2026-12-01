@@ -984,15 +984,14 @@ def editar_associacao(associacao_id):
         logo_file = request.files.get("logo")
         modalidade_ids = [int(x) for x in request.form.getlist("modalidade_ids") if str(x).strip().isdigit()]
 
+        # Só o admin liga/desliga a federação; os demais mantêm o que está.
         if current_user.has_role("admin"):
-            id_federacao = request.form.get("id_federacao")
+            id_federacao = (request.form.get("id_federacao") or "").strip() or None
         else:
             id_federacao = associacao.get("id_federacao")
 
         if not nome:
             flash("Informe o nome da associação.", "danger")
-        elif not id_federacao:
-            flash("Selecione a federação da associação.", "danger")
         else:
             cur.execute(
                 """

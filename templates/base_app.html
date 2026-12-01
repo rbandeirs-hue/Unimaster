@@ -214,7 +214,8 @@
               {# Sem `d-block`: ele é !important e impedia esconder o nome no celular. #}
               <span class="sh__usuario-nome">{{ current_user.nome }}</span>
               <span class="sh__usuario-papel">
-                {{ current_user.perfil }}{% if academia %} · {{ academia.nome }}{% endif %}
+                {# Sem o perfil técnico (gestor_academia...): só onde a pessoa está. #}
+                {% if academia %}{{ academia.nome }}{% else %}{{ modo_atual_nome() }}{% endif %}
               </span>
             </span>
             <i class="bi bi-chevron-down sh__usuario-papel"></i>
@@ -260,6 +261,7 @@
       {% endblock %}
 
 
+      {% if saas_aviso %}{% include 'saas/_aviso.html' %}{% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>

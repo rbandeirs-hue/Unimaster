@@ -1,0 +1,25 @@
+{# Aviso de vencimento da assinatura do sistema — topo das telas do gestor. #}
+{% set _f = saas_aviso %}
+<div class="sh__aviso-contexto ss-aviso {{ 'ss-aviso--atraso' if _f.atrasada }}" role="status">
+  <i class="bi {{ 'bi-exclamation-triangle' if _f.atrasada else 'bi-calendar-check' }}"></i>
+  <span class="flex-grow-1">
+    {% if _f.atrasada %}
+      Sua assinatura venceu em <strong>{{ _f.vencimento.strftime('%d/%m') }}</strong>{% if _f.qtd_atrasadas > 1 %} ({{ _f.qtd_atrasadas }} em atraso){% endif %}.
+    {% elif _f.dias == 0 %}
+      Sua assinatura vence <strong>hoje</strong>.
+    {% else %}
+      Sua assinatura vencerá dia <strong>{{ _f.vencimento.strftime('%d/%m') }}</strong>.
+    {% endif %}
+  </span>
+  <form method="POST" action="{{ url_for('saas.pagar', fatura_id=_f.id) }}" class="m-0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="u-btn u-btn--pequeno {{ 'u-btn--primario' }}">Pagar</button>
+  </form>
+  <a href="{{ url_for('saas.minha') }}" class="u-btn u-btn--pequeno u-btn--fantasma">Detalhes</a>
+</div>
+<style>
+  .ss-aviso { border-left-color: #b26a00; }
+  .ss-aviso i { color: #b26a00; }
+  .ss-aviso--atraso { border-left-color: #c0392b; background: #fdf1f0; }
+  .ss-aviso--atraso i { color: #c0392b; }
+</style>

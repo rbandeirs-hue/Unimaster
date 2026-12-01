@@ -65,6 +65,11 @@ def _latin1(valor):
         return _sem_acento(s).encode("iso-8859-1", "ignore")
 
 
+# Id da federação no Zempo usado quando a associação não informa outro.
+# É automático: não aparece na tela de configuração.
+ZEMPO_FEDERACAO_PADRAO = "25"
+
+
 class ZempoClient:
     """Cliente Zempo vinculado às credenciais de uma associação."""
 
@@ -72,7 +77,7 @@ class ZempoClient:
         self.codigo = (codigo or "").strip()
         self.senha = (senha or "").strip()
         self.clube_id = str(clube_id or "").strip()
-        self.federacao_id = str(federacao_id or "").strip()
+        self.federacao_id = str(federacao_id or "").strip() or ZEMPO_FEDERACAO_PADRAO
         self._sessao = None
         # O Zempo é lento (~1,5 s por página). Numa mesma operação o mesmo cadastro
         # e as mesmas listas de cidade/bairro são pedidos várias vezes; guardar as

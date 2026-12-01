@@ -4538,15 +4538,16 @@ def editar_aluno(aluno_id):
         observacoes = _clean_str(form.get("observacoes"))
 
         # Campo ativo: se não informado, usa 1 (padrão da coluna não permite NULL)
+        # A tela de edição não tem o campo: sem ele, mantém a situação atual
+        # (antes salvar o cadastro de um inativo o reativava sem querer). Ativar
+        # e inativar passam por alterar_status_aluno.
         ativo_val = form.get("ativo")
-        if ativo_val == "" or ativo_val is None:
-            ativo = 1  # Valor padrão quando não informado
-        elif ativo_val == "1" or ativo_val == "on":
+        if ativo_val in ("1", "on"):
             ativo = 1
-        elif ativo_val == "0" or ativo_val == "off":
+        elif ativo_val in ("0", "off"):
             ativo = 0
         else:
-            ativo = 1  # Valor padrão quando não informado
+            ativo = 1 if aluno.get("ativo") in (None, 1, True) or str(aluno.get("ativo")) == "1" else 0
 
         if pode_alterar_turma_mod:
             modalidades_ids_raw = request.form.getlist("aluno_modalidade_ids")
@@ -4902,6 +4903,22 @@ def excluir_aluno(aluno_id):
     return redirect(url_for("alunos.lista_alunos"))
 
 
+def _corte_cancelamento(form):
+    """Data de corte para cancelar mensalidades ao inativar/desistir.
+
+    Sem mês escolhido na tela: hoje (cancela o que vence depois de hoje).
+    Com mes_cancelamento/ano_cancelamento: cancela a partir do dia 1 daquele mês.
+    """
+    hoje = date.today()
+    mes = form.get("mes_cancelamento", type=int)
+    ano = form.get("ano_cancelamento", type=int)
+    if not mes and not ano:
+        return hoje
+    mes = mes if mes and 1 <= mes <= 12 else hoje.month
+    ano = ano if ano and 2000 <= ano <= 2100 else hoje.year
+    return date(ano, mes, 1) - relativedelta(days=1)
+
+
 @bp_alunos.route("/alterar_status_aluno/<int:aluno_id>", methods=["POST"])
 @login_required
 def alterar_status_aluno(aluno_id):
@@ -4931,35 +4948,21 @@ def alterar_status_aluno(aluno_id):
         )
 
         if destino_ativo == 0:
-            cancelar = str(request.form.get("cancelar_mensalidades") or "").strip() in ("1", "on", "true")
-            if cancelar:
-                hoje = date.today()
-                mes_cancel = request.form.get("mes_cancelamento", type=int) or hoje.month
-                ano_cancel = request.form.get("ano_cancelamento", type=int) or hoje.year
-                if not (1 <= mes_cancel <= 12):
-                    mes_cancel = hoje.month
-                if ano_cancel < 2000 or ano_cancel > 2100:
-                    ano_cancel = hoje.year
-                data_inicio = date(ano_cancel, mes_cancel, 1)
-                cursor.execute(
-                    """
-                    UPDATE mensalidade_aluno ma
-                    JOIN mensalidades m ON m.id = ma.mensalidade_id
-                    SET ma.status = 'cancelado'
-                    WHERE ma.aluno_id = %s
-                      AND ma.status != 'cancelado'
-                      AND ma.data_vencimento >= %s
-                      AND m.id_academia = %s
-                    """,
-                    (aluno_id, data_inicio, aluno.get("id_academia")),
-                )
-                canceladas = cursor.rowcount or 0
-                flash(
-                    f'Aluno "{aluno.get("nome")}" inativado. {canceladas} mensalidade(s) cancelada(s) a partir de {mes_cancel:02d}/{ano_cancel}.',
-                    "warning",
-                )
-            else:
-                flash(f'Aluno "{aluno.get("nome")}" inativado com sucesso.', "warning")
+            # Aluno inativo não segue sendo cobrado: cancela sempre as mensalidades
+            # em aberto que vencem depois da inativação (o que já venceu é dívida
+            # e continua). A tela pode escolher outro mês de corte.
+            corte = _corte_cancelamento(request.form)
+            from utils.cancelar_mensalidades import cancelar_mensalidades_futuras
+            canceladas, reemitir = cancelar_mensalidades_futuras(
+                cursor, aluno_id, a_partir=corte,
+                usuario_id=getattr(current_user, "id", None),
+            )
+            msg = f'Aluno "{aluno.get("nome")}" inativado.'
+            if canceladas:
+                msg += f" {canceladas} mensalidade(s) futura(s) cancelada(s)."
+            if reemitir:
+                msg += " A cobrança da família foi refeita; reemita o link em Cobrança › Famílias."
+            flash(msg, "warning")
         else:
             hoje = date.today()
             turma_id = request.form.get("turma_id", type=int)
@@ -6253,36 +6256,23 @@ def registrar_desistencia(aluno_id):
             if ids_validos:
                 placeholders = ",".join(["%s"] * len(ids_validos))
                 cursor.execute(
-                    f"UPDATE mensalidade_aluno SET status='cancelado' WHERE id IN ({placeholders}) AND aluno_id=%s",
+                    f"UPDATE mensalidade_aluno SET status='cancelado' WHERE id IN ({placeholders}) AND aluno_id=%s "
+                    "AND status IN ('pendente', 'atrasado')",
                     ids_validos + [aluno_id],
                 )
                 canceladas_ids = cursor.rowcount
 
         # Cancelar mensalidades a partir de mês/ano
+        from utils.cancelar_mensalidades import cancelar_mensalidades_futuras
         canceladas_periodo = 0
+        reemitir = 0
         cancelar_periodo = str(request.form.get("cancelar_mensalidades_periodo") or "").strip() in ("1", "on", "true")
         if cancelar_periodo:
-            hoje = date.today()
-            mes_cancel = request.form.get("mes_cancelamento", type=int) or hoje.month
-            ano_cancel = request.form.get("ano_cancelamento", type=int) or hoje.year
-            if not (1 <= mes_cancel <= 12):
-                mes_cancel = hoje.month
-            if ano_cancel < 2000 or ano_cancel > 2100:
-                ano_cancel = hoje.year
-            data_inicio = date(ano_cancel, mes_cancel, 1)
-            cursor.execute(
-                """
-                UPDATE mensalidade_aluno ma
-                JOIN mensalidades m ON m.id = ma.mensalidade_id
-                SET ma.status = 'cancelado'
-                WHERE ma.aluno_id = %s
-                  AND ma.status != 'cancelado'
-                  AND ma.data_vencimento >= %s
-                  AND m.id_academia = %s
-                """,
-                (aluno_id, data_inicio, aluno.get("id_academia")),
+            canceladas_periodo, reemitir = cancelar_mensalidades_futuras(
+                cursor, aluno_id, a_partir=_corte_cancelamento(request.form),
+                academias=[aluno.get("id_academia")], motivo="Desistência",
+                usuario_id=getattr(current_user, "id", None),
             )
-            canceladas_periodo = cursor.rowcount or 0
 
         # Inativar só se não restar matrícula nem em aluno_turmas nem em TurmaID (legado)
         cursor.execute("SELECT COUNT(*) AS total FROM aluno_turmas WHERE aluno_id = %s", (aluno_id,))
@@ -6292,6 +6282,13 @@ def registrar_desistencia(aluno_id):
         inativar = restantes_nn == 0 and turma_id_depois is None
         if inativar:
             cursor.execute("UPDATE alunos SET ativo=0, status='inativo', data_inativacao=CURDATE() WHERE id=%s", (aluno_id,))
+            # Saiu de todas as turmas: nada do que vence daqui pra frente fica em aberto.
+            n, r = cancelar_mensalidades_futuras(
+                cursor, aluno_id, motivo="Aluno inativado (desistência)",
+                usuario_id=getattr(current_user, "id", None),
+            )
+            canceladas_periodo += n
+            reemitir += r
 
         db.commit()
 
@@ -6303,6 +6300,8 @@ def registrar_desistencia(aluno_id):
             partes.append(f"{canceladas_total} mensalidade(s) cancelada(s)")
         if inativar:
             partes.append("aluno inativado automaticamente")
+        if reemitir:
+            partes.append("cobrança da família refeita (reemita o link em Cobrança › Famílias)")
 
         msg = f'Desistência de "{aluno.get("nome")}" registrada'
         if partes:

@@ -71,7 +71,7 @@
             </span>
             <span class="assoc-dados">
               <span class="assoc-nome">{{ assoc.nome }}</span>
-              <span class="assoc-meta">{{ assoc.federacao_nome or 'Sem federação' }}</span>
+              {% if current_user.has_role('admin') and assoc.federacao_nome %}<span class="assoc-meta">{{ assoc.federacao_nome }}</span>{% endif %}
               {% if assoc.email %}<span class="assoc-meta">{{ assoc.email }}</span>{% endif %}
               {% if assoc.telefone %}<span class="assoc-meta">{{ assoc.telefone }}</span>{% endif %}
             </span>

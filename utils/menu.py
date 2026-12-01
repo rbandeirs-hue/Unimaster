@@ -158,6 +158,9 @@ def _menu_academia(ctx):
                  _rota("zempo.solicitar", academia_id=aid) if _tem_judo else None),
             Item("configuracoes", "bi-gear", "Configurações",
                  _rota("academia.configuracoes_academia", academia_id=aid)),
+            # Mensalidade do sistema: só quem é gestor da academia paga.
+            Item("assinatura", "bi-receipt", "Assinatura do sistema",
+                 _rota("saas.minha") if _tem("gestor_academia", "admin") else None),
         ]),
     ]
 
@@ -194,6 +197,7 @@ def _menu_admin(ctx):
             Item("calendario", "bi-calendar3", "Calendário", _rota("calendario.index")),
         ]),
         ("Sistema", [
+            Item("assinaturas", "bi-receipt", "Assinaturas do sistema", _rota("saas.admin_lista")),
             Item("cadastros", "bi-card-list", "Cadastros básicos", _rota("cadastros.hub")),
             Item("graduacoes", "bi-award", "Graduações", _rota("cadastros.gerenciar_graduacoes")),
             Item("categorias", "bi-tags", "Categorias", _rota("cadastros.gerenciar_categorias")),
