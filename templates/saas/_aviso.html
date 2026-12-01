@@ -18,8 +18,16 @@
   <a href="{{ url_for('saas.minha') }}" class="u-btn u-btn--pequeno u-btn--fantasma">Detalhes</a>
 </div>
 <style>
-  .ss-aviso { border-left-color: #b26a00; }
-  .ss-aviso i { color: #b26a00; }
-  .ss-aviso--atraso { border-left-color: #c0392b; background: #fdf1f0; }
-  .ss-aviso--atraso i { color: #c0392b; }
+  /* Vermelho sempre: é cobrança e precisa chamar atenção. Em atraso, mais forte. */
+  .ss-aviso { border-color: #f1b0a9; border-left: 4px solid #c0392b; background: #fdf1f0; color: #8e2a1f; font-weight: 500; }
+  .ss-aviso i { color: #c0392b; }
+  .ss-aviso strong { color: #c0392b; }
+  .ss-aviso .u-btn--primario { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .ss-aviso .u-btn--fantasma { color: #8e2a1f; }
+  .ss-aviso--atraso { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .ss-aviso--atraso i, .ss-aviso--atraso strong, .ss-aviso--atraso .u-btn--fantasma { color: #fff; }
+  .ss-aviso--atraso .u-btn--primario { background: #fff; border-color: #fff; color: #c0392b; }
+  html.dark-mode .ss-aviso:not(.ss-aviso--atraso) { background: #3a1714; border-color: #7a2a22; color: #f6c9c3; }
+  html.dark-mode .ss-aviso:not(.ss-aviso--atraso) strong,
+  html.dark-mode .ss-aviso:not(.ss-aviso--atraso) i { color: #ff8a7d; }
 </style>
