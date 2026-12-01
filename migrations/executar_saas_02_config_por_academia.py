@@ -11,6 +11,8 @@ SAAS-02 — Cobrança do sistema configurável por academia.
   saas_fatura.recebedora_id / gateway /   conta e meio em que a cobrança FOI gerada —
     payment_id / pix_copia_cola           são eles que confirmam o pagamento, mesmo
                                           que a configuração mude depois.
+  saas_fatura.comprovante_*               PIX pago por fora: o gestor envia o
+                                          comprovante e o admin confirma a baixa.
 
 Uso:
   .venv/bin/python migrations/executar_saas_02_config_por_academia.py [--aplicar|--reverter]
@@ -28,7 +30,9 @@ COLS = {
     "saas_assinatura": [("dia_vencimento", "TINYINT NULL"), ("dias_aviso", "TINYINT NULL"),
                         ("academia_recebedora_id", "INT NULL"), ("gateway", "VARCHAR(20) NULL")],
     "saas_fatura": [("recebedora_id", "INT NULL"), ("gateway", "VARCHAR(20) NULL"),
-                    ("payment_id", "VARCHAR(120) NULL"), ("pix_copia_cola", "TEXT NULL")],
+                    ("payment_id", "VARCHAR(120) NULL"), ("pix_copia_cola", "TEXT NULL"),
+                    ("comprovante_url", "VARCHAR(255) NULL"), ("comprovante_em", "DATETIME NULL"),
+                    ("comprovante_obs", "VARCHAR(255) NULL")],
 }
 
 

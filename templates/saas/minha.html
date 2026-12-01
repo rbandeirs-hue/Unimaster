@@ -4,8 +4,50 @@
 {% set menu_ativo = 'assinatura' %}
 {% block title %}Assinatura do sistema{% endblock %}
 {% block pagina_titulo %}Assinatura do sistema{% endblock %}
-{% block pagina_subtitulo %}Mensalidade de uso da plataforma{% if academia_saas %} · {{ academia_saas.nome }}{% endif %}. A baixa é automática ao pagar pelo link.{% endblock %}
-{% block extra_css %}{% include 'saas/_estilo.html' %}{% endblock %}
+{% block pagina_subtitulo %}Mensalidade de uso da plataforma{% if academia_saas %} · {{ academia_saas.nome }}{% endif %}{% endblock %}
+
+{% block extra_css %}
+{% include 'saas/_estilo.html' %}
+<style>
+  .as-hero { display:grid; gap:1.25rem; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) auto;
+             align-items:center; padding:1.4rem 1.5rem; }
+  .as-rotulo { font-size:.75rem; color:var(--sh-ink-soft); text-transform:uppercase; letter-spacing:.05em; margin-bottom:.2rem; }
+  .as-grande { font-size:2rem; font-weight:700; line-height:1.05; letter-spacing:-.01em; }
+  .as-sub { font-size:.85rem; color:var(--sh-ink-soft); margin-top:.35rem; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+  .as-acao { display:flex; flex-direction:column; align-items:stretch; gap:.4rem; min-width:200px; }
+  .as-acao .u-btn { justify-content:center; padding:.75rem 1.25rem; font-size:1rem; }
+  .as-hero--atraso { border-left:4px solid #c0392b; }
+  .as-hero--atraso .as-grande.as-data { color:#c0392b; }
+
+  .as-faixa { display:flex; gap:.6rem; align-items:center; padding:.7rem 1rem; border-radius:var(--u-radius-sm,8px);
+              background:#eef6ff; border:1px solid #cfe2f7; color:#1d4f8a; font-size:.9rem; margin-bottom:1rem; }
+  .as-faixa a { color:inherit; font-weight:600; }
+
+  .as-opcoes { display:grid; gap:1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-bottom:1rem; }
+  .as-opcao { display:flex; flex-direction:column; gap:.9rem; padding:1.25rem; }
+  .as-opcao h3 { font-size:1.05rem; font-weight:700; margin:0; display:flex; gap:.5rem; align-items:center; }
+  .as-opcao h3 i { font-size:1.25rem; }
+  .as-tag { font-size:.72rem; font-weight:600; padding:.15rem .5rem; border-radius:999px; background:#e6f6ec; color:#17703f; }
+  .as-tag--manual { background:#fff4e5; color:#8a5300; }
+  .as-opcao p { margin:0; color:var(--sh-ink-soft); font-size:.88rem; }
+  .as-opcao .u-btn--primario { justify-content:center; padding:.7rem 1rem; }
+  .as-qr { display:flex; gap:1rem; align-items:center; }
+  .as-qr img { width:150px; height:150px; border:1px solid var(--u-border); border-radius:10px; padding:6px; background:#fff; flex:none; }
+  .as-qr dl { margin:0; font-size:.85rem; }
+  .as-qr dt { color:var(--sh-ink-soft); font-weight:500; font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; }
+  .as-qr dd { margin:0 0 .5rem; font-weight:600; word-break:break-all; }
+  .as-copia { display:flex; gap:.5rem; }
+  .as-copia input { font-family:monospace; font-size:.75rem; }
+  .as-envio { border-top:1px dashed var(--u-border); padding-top:.9rem; display:flex; flex-direction:column; gap:.6rem; }
+  .as-envio label { font-size:.85rem; font-weight:600; }
+
+  @media (max-width: 760px) {
+    .as-hero { grid-template-columns: 1fr 1fr; }
+    .as-acao { grid-column: 1 / -1; }
+    .as-qr { flex-direction:column; align-items:flex-start; }
+  }
+</style>
+{% endblock %}
 
 {% block content %}
 {% if not assinatura or not assinatura.ativo %}
@@ -17,25 +59,88 @@
 {% endif %}
 
 {% if proxima %}
-<section class="lst-quadro mb-3">
-  <div class="ss-destaque">
+  {% set aguardando = proxima.comprovante_url %}
+  <section class="lst-quadro mb-3 as-hero {{ 'as-hero--atraso' if proxima.atrasada and not aguardando }}">
     <div>
-      <div class="ss-rotulo">{{ 'Em atraso desde' if proxima.atrasada else 'Próximo vencimento' }}</div>
-      <div class="ss-valor">{{ proxima.vencimento.strftime('%d/%m/%Y') }}</div>
-      <div class="lst-sub">Referente a {{ proxima.competencia.strftime('%m/%Y') }} · {{ badge_status('atrasado' if proxima.atrasada else 'pendente') }}</div>
+      <div class="as-rotulo">{{ 'Venceu em' if proxima.atrasada else 'Vencimento' }}</div>
+      <div class="as-grande as-data">{{ proxima.vencimento.strftime('%d/%m/%Y') }}</div>
+      <div class="as-sub">
+        {% if aguardando %}{{ badge_status('aguardando_confirmacao') }}
+        {% else %}{{ badge_status('atrasado' if proxima.atrasada else 'pendente') }}{% endif %}
+        <span>Referente a {{ proxima.competencia.strftime('%m/%Y') }}</span>
+        {% if not proxima.atrasada %}<span>· {% if proxima.dias == 0 %}vence hoje{% else %}faltam {{ proxima.dias }} dia(s){% endif %}</span>{% endif %}
+      </div>
     </div>
     <div>
-      <div class="ss-rotulo">Valor</div>
-      <div class="ss-valor">{{ brl(proxima.valor) }}</div>
-      {% if em_aberto|length > 1 %}<div class="lst-sub">{{ em_aberto|length }} faturas em aberto</div>{% endif %}
+      <div class="as-rotulo">Valor</div>
+      <div class="as-grande">{{ brl(proxima.valor) }}</div>
+      {% if em_aberto|length > 1 %}<div class="as-sub">{{ em_aberto|length }} faturas em aberto</div>{% endif %}
     </div>
-    <form method="POST" action="{{ url_for('saas.pagar', fatura_id=proxima.id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="u-btn u-btn--primario"><i class="bi bi-credit-card me-1"></i> Pagar agora</button>
-      <div class="lst-sub mt-1">PIX, boleto ou cartão, conforme o meio da academia</div>
-    </form>
+    <div class="as-acao">
+      <button type="button" class="u-btn u-btn--primario" id="btnPagar" aria-expanded="false" aria-controls="pagar">
+        <i class="bi bi-wallet2"></i> Pagar agora
+      </button>
+    </div>
+  </section>
+
+  {% if aguardando %}
+  <div class="as-faixa"><i class="bi bi-hourglass-split"></i>
+    <span>Comprovante enviado em {{ proxima.comprovante_em.strftime('%d/%m/%Y às %H:%M') }} —
+      aguardando conferência. <a href="{{ url_for('static', filename='uploads/' ~ proxima.comprovante_url) }}" target="_blank" rel="noopener">Ver comprovante</a></span>
   </div>
-</section>
+  {% endif %}
+
+  <div id="pagar" hidden>
+    <div class="as-opcoes">
+      {% if app_ok %}
+      <section class="lst-quadro as-opcao">
+        <h3><i class="bi bi-phone"></i> Pagar pelo app <span class="as-tag">Baixa automática</span></h3>
+        <p>Pague com {{ meio_nome or 'o meio de pagamento da academia' }}. Assim que o pagamento for aprovado,
+           a fatura muda para paga sozinha — não precisa enviar comprovante.</p>
+        <form method="POST" action="{{ url_for('saas.pagar', fatura_id=proxima.id) }}" class="mt-auto">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="u-btn u-btn--primario w-100">
+            <i class="bi bi-lightning-charge"></i> Pagar agora pelo app · {{ brl(proxima.valor) }}
+          </button>
+        </form>
+      </section>
+      {% endif %}
+
+      {% if pix %}
+      <section class="lst-quadro as-opcao">
+        <h3><i class="bi bi-qr-code"></i> PIX <span class="as-tag as-tag--manual">Envie o comprovante</span></h3>
+        <div class="as-qr">
+          {% if pix.qr %}<img src="data:image/png;base64,{{ pix.qr }}" alt="QR Code PIX de {{ brl(proxima.valor) }}">{% endif %}
+          <dl>
+            <dt>Valor</dt><dd>{{ brl(proxima.valor) }}</dd>
+            <dt>Favorecido</dt><dd>{{ pix.beneficiario }}</dd>
+            <dt>Chave{% if pix.tipo %} ({{ pix.tipo }}){% endif %}</dt><dd>{{ pix.chave }}</dd>
+          </dl>
+        </div>
+        <div>
+          <label class="as-rotulo" for="pixCopia">PIX copia e cola</label>
+          <div class="as-copia">
+            <input id="pixCopia" class="u-campo__controle" value="{{ pix.copia_cola }}" readonly>
+            <button type="button" class="u-btn" data-copiar="#pixCopia"><i class="bi bi-clipboard"></i> Copiar</button>
+          </div>
+        </div>
+        <form method="POST" enctype="multipart/form-data" action="{{ url_for('saas.comprovante', fatura_id=proxima.id) }}" class="as-envio">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="comprovante">Já pagou? Envie o comprovante</label>
+          <input type="file" id="comprovante" name="comprovante" class="u-campo__controle" accept="image/*,application/pdf" required>
+          <input type="text" name="obs" class="u-campo__controle" maxlength="255" placeholder="Observação (opcional)">
+          <button type="submit" class="u-btn"><i class="bi bi-upload"></i> {{ 'Enviar outro comprovante' if aguardando else 'Enviar comprovante' }}</button>
+          <p>A confirmação do PIX com comprovante é feita pela equipe e pode levar até 1 dia útil.</p>
+        </form>
+      </section>
+      {% endif %}
+
+      {% if not app_ok and not pix %}
+      <div class="sh__aviso-contexto"><i class="bi bi-info-circle"></i> Nenhuma forma de pagamento disponível no momento. Fale com o suporte.</div>
+      {% endif %}
+    </div>
+  </div>
+
 {% elif assinatura and assinatura.ativo %}
 <div class="sh__aviso-contexto"><i class="bi bi-check-circle"></i> Tudo em dia. Nenhuma fatura em aberto.</div>
 {% endif %}
@@ -45,10 +150,35 @@
   <header class="lst-quadro__topo"><h2 class="lst-quadro__titulo">Histórico de pagamentos</h2>
     <span class="lst-quadro__meta">{{ historico|selectattr('status', 'equalto', 'pago')|list|length }} paga(s)</span></header>
   <div style="padding:.25rem 1rem 1rem">
+    <div class="ss-linha lst-cab"><div>Mês</div><div>Valor</div><div>Situação</div><div>Detalhe</div><div></div></div>
     {% for f in historico %}
       {{ linha(f) }}
     {% endfor %}
   </div>
 </section>
 {% endif %}
+
+<script>
+(function () {
+  var btn = document.getElementById('btnPagar'), painel = document.getElementById('pagar');
+  function abrir() {
+    if (!painel) return;
+    painel.hidden = false;
+    if (btn) { btn.setAttribute('aria-expanded', 'true'); }
+    painel.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+  if (btn) btn.addEventListener('click', function () {
+    if (painel.hidden) abrir(); else { painel.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  });
+  if (location.hash === '#pagar' || new URLSearchParams(location.search).get('pagar')) abrir();
+  document.querySelectorAll('[data-copiar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var campo = document.querySelector(b.getAttribute('data-copiar'));
+      campo.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(campo.value) : Promise.resolve(document.execCommand('copy')))
+        .then(function () { b.innerHTML = '<i class="bi bi-check2"></i> Copiado'; });
+    });
+  });
+})();
+</script>
 {% endblock %}

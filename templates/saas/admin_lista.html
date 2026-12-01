@@ -62,6 +62,7 @@
       <div class="sa-opc"><input type="date" name="inicio" class="u-campo__controle" value="{{ l.inicio or '' }}" aria-label="Início"></div>
       <div class="sa-opc lst-sub">
         <div>{% if l.personalizada %}<i class="bi bi-sliders" title="Configuração própria"></i> {% endif %}dia {{ l.dia }} · {{ l.conta or '—' }}{% if l.meio %} · {{ l.meio }}{% endif %}</div>
+        {% if l.comprovantes %}{{ pill(l.comprovantes|string ~ ' comprovante(s) a conferir', 'info') }}{% endif %}
         {% if l.atrasadas %}{{ pill(l.atrasadas|string ~ ' atrasada(s)', 'danger') }}{% endif %}
         {% if l.proximo %}próx. {{ l.proximo.strftime('%d/%m') }}{% elif l.ativo %}em dia{% else %}—{% endif %}
         {% if l.ultimo_pagamento %} · pago {{ l.ultimo_pagamento.strftime('%d/%m') }}{% endif %}

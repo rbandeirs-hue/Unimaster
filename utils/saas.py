@@ -188,6 +188,27 @@ def emitir(cur, fatura_id, emissor, pagador, hoje=None):
     return cur.fetchone()
 
 
+def pix_da_conta(cur, academia_id, fatura=None):
+    """PIX direto (chave da conta recebedora) para pagar por fora com comprovante.
+    {chave, tipo, beneficiario, copia_cola, qr} ou None se a conta não tem chave."""
+    recebedora = config_academia(cur, academia_id)["academia_recebedora_id"]
+    if not recebedora:
+        return None
+    cur.execute("""SELECT nome, cidade, pix_chave, pix_tipo, pix_beneficiario, pix_cidade
+                   FROM academias WHERE id = %s""", (recebedora,))
+    a = cur.fetchone() or {}
+    if not (a.get("pix_chave") or "").strip():
+        return None
+    from utils import pix_brcode
+    beneficiario = a.get("pix_beneficiario") or a.get("nome") or "Unimaster"
+    copia = pix_brcode.montar_brcode(a["pix_chave"], beneficiario, a.get("pix_cidade") or a.get("cidade") or "Recife",
+                                     valor=(fatura or {}).get("valor"), tipo=a.get("pix_tipo"))
+    if not copia:
+        return None
+    return {"chave": a["pix_chave"], "tipo": a.get("pix_tipo"), "beneficiario": beneficiario,
+            "copia_cola": copia, "qr": pix_brcode.qrcode_base64(copia)}
+
+
 def baixar(cur, fatura_id, valor=None, forma="InfinitePay", usuario_id=None):
     """Marca a fatura como paga. Idempotente: só mexe se estiver pendente.
     Devolve True se deu baixa agora."""

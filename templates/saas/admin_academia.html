@@ -53,7 +53,12 @@
         <form method="POST" class="d-inline-flex gap-1 align-items-center">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="fatura_id" value="{{ f.id }}">
-          {% if f.status == 'pendente' %}
+          {% if f.status == 'pendente' and f.comprovante_url %}
+            <a href="{{ url_for('static', filename='uploads/' ~ f.comprovante_url) }}" target="_blank" rel="noopener"
+               class="u-btn u-btn--pequeno" title="{{ f.comprovante_obs or '' }}"><i class="bi bi-paperclip"></i> Comprovante {{ f.comprovante_em.strftime('%d/%m') }}</a>
+            <button name="acao" value="confirmar" class="u-btn u-btn--pequeno u-btn--primario" data-confirmar="Confirmar o PIX de {{ f.competencia.strftime('%m/%Y') }} pelo comprovante?">Confirmar</button>
+            <button name="acao" value="recusar" class="u-btn u-btn--pequeno u-btn--fantasma" data-confirmar="Recusar o comprovante? A fatura continua em aberto.">Recusar</button>
+          {% elif f.status == 'pendente' %}
             <input type="text" name="valor" inputmode="decimal" class="u-campo__controle" style="width:90px"
                    placeholder="{{ ('%.2f'|format(f.valor))|replace('.', ',') }}" aria-label="Valor recebido">
             <button name="acao" value="baixar" class="u-btn u-btn--pequeno" data-confirmar="Registrar pagamento manual de {{ f.competencia.strftime('%m/%Y') }}?">Dar baixa</button>

@@ -98,7 +98,8 @@ def admin_lista():
             """SELECT academia_id,
                       MIN(CASE WHEN status='pendente' THEN vencimento END) AS proximo,
                       SUM(status='pendente' AND vencimento < %s) AS atrasadas,
-                      MAX(CASE WHEN status='pago' THEN pago_em END) AS ultimo_pagamento
+                      MAX(CASE WHEN status='pago' THEN pago_em END) AS ultimo_pagamento,
+                      SUM(status='pendente' AND comprovante_url IS NOT NULL) AS comprovantes
                FROM saas_fatura GROUP BY academia_id""", (hoje,))
         situ = {r["academia_id"]: r for r in cur.fetchall()}
         linhas = []
@@ -106,7 +107,7 @@ def admin_lista():
             s = assin.get(a["id"]) or {}
             linhas.append(dict(a, valor=s.get("valor"), ativo=bool(s.get("ativo")), inicio=s.get("inicio"),
                                **{k: (situ.get(a["id"]) or {}).get(k)
-                                  for k in ("proximo", "atrasadas", "ultimo_pagamento")}))
+                                  for k in ("proximo", "atrasadas", "ultimo_pagamento", "comprovantes")}))
         linhas.sort(key=lambda l: (not l["ativo"], l["nome"]))
         contas = _contas(cur)
         nome_conta = {c["id"]: c["nome"] for c in contas}
@@ -160,11 +161,16 @@ def admin_academia(academia_id):
             cur.execute("SELECT id FROM saas_fatura WHERE id = %s AND academia_id = %s", (fid, academia_id))
             if not cur.fetchone():
                 flash("Fatura não encontrada.", "danger")
-            elif acao == "baixar":
-                ok = saas.baixar(cur, fid, _valor(request.form.get("valor")) or None, "Manual",
+            elif acao in ("baixar", "confirmar"):
+                forma = "PIX (comprovante)" if acao == "confirmar" else "Manual"
+                ok = saas.baixar(cur, fid, _valor(request.form.get("valor")) or None, forma,
                                  getattr(current_user, "id", None))
                 flash("Pagamento registrado." if ok else "Esta fatura não está em aberto.",
                       "success" if ok else "warning")
+            elif acao == "recusar":
+                cur.execute("""UPDATE saas_fatura SET comprovante_url = NULL, comprovante_em = NULL,
+                                      comprovante_obs = NULL WHERE id = %s AND status = 'pendente'""", (fid,))
+                flash("Comprovante recusado. A fatura continua em aberto.", "warning")
             elif acao == "cancelar":
                 cur.execute("UPDATE saas_fatura SET status='cancelado' WHERE id=%s AND status='pendente'", (fid,))
                 flash("Fatura cancelada." if cur.rowcount else "Esta fatura não está em aberto.",
@@ -207,7 +213,51 @@ def minha():
         academia = cur.fetchone()
         r = saas.resumo(cur, aid)
         conn.commit()
-        return render_template("saas/minha.html", academia_saas=academia, **r)
+        pix = saas.pix_da_conta(cur, aid, r["proxima"]) if r["proxima"] else None
+        app_ok = False
+        if r["proxima"]:
+            from blueprints.financeiro.routes import _gateway_config_academia, saas_gateway_configurado
+            conta = _gateway_config_academia(r["config"]["academia_recebedora_id"]) or {}
+            meio = r["config"]["gateway"] or (conta.get("gateway_pagamento") or "").lower()
+            app_ok = bool(meio) and saas_gateway_configurado(conta, meio)
+            r["meio_nome"] = saas.GATEWAYS.get(meio, "")
+        return render_template("saas/minha.html", academia_saas=academia, pix=pix, app_ok=app_ok, **r)
+    finally:
+        cur.close(); conn.close()
+
+
+@bp_saas.route("/assinatura/comprovante/<int:fatura_id>", methods=["POST"])
+@login_required
+def comprovante(fatura_id):
+    """PIX pago por fora: o gestor anexa o comprovante e o admin confirma a baixa."""
+    import os
+    from utils.upload_seguro import UploadInvalido, nome_seguro, validar_upload
+    aid = _academia_do_gestor()
+    conn, cur = _db()
+    try:
+        cur.execute("SELECT academia_id, status FROM saas_fatura WHERE id = %s", (fatura_id,))
+        f = cur.fetchone()
+        if not f or (f["academia_id"] != aid and not current_user.has_role("admin")):
+            flash("Fatura não encontrada.", "danger")
+            return redirect(url_for("saas.minha"))
+        if f["status"] != "pendente":
+            flash("Esta fatura não está em aberto.", "warning")
+            return redirect(url_for("saas.minha"))
+        arquivo = request.files.get("comprovante")
+        try:
+            ext = validar_upload(arquivo, categorias=["comprovante"])
+        except UploadInvalido as e:
+            flash(str(e), "danger")
+            return redirect(url_for("saas.minha") + "#pagar")
+        fn = f"comprovantes/{nome_seguro(f'saas_{fatura_id}', ext)}"
+        pasta = os.path.join(current_app.root_path, "static", "uploads", "comprovantes")
+        os.makedirs(pasta, exist_ok=True)
+        arquivo.save(os.path.join(current_app.root_path, "static", "uploads", fn))
+        cur.execute("""UPDATE saas_fatura SET comprovante_url = %s, comprovante_em = NOW(), comprovante_obs = %s
+                       WHERE id = %s""", (fn, (request.form.get("obs") or "").strip()[:255] or None, fatura_id))
+        conn.commit()
+        flash("Comprovante enviado. Assim que for conferido, a fatura aparece como paga.", "success")
+        return redirect(url_for("saas.minha"))
     finally:
         cur.close(); conn.close()
 
