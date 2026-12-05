@@ -715,6 +715,24 @@ def promocao_acumulada(prog, indice):
     return p
 
 
+def acumular_promocao(prog, promo):
+    """A promoção de um aluno com o conteúdo somado desde a primeira faixa.
+
+    Para a apostila "acumulada" de quem vai prestar exame: sem isto ela saía só
+    com o que a próxima promoção acrescenta, e as técnicas da faixa que o aluno
+    já tem ficavam reduzidas a nomes na revisão. A origem do aluno (e o salto,
+    se houver) continua a dele, para o cabeçalho dizer de onde ele parte.
+    """
+    if not promo:
+        return promo
+    i = next((k for k, p in enumerate(prog) if p["id"] == promo.get("id")), None)
+    if i is None:
+        return promo
+    ac = promocao_acumulada(prog, i)
+    return dict(promo, conteudo=ac["conteudo"], indice_de=0, acumulado=True,
+                faixas_no_acumulado=ac["faixas_no_acumulado"])
+
+
 def promocao_da_inscricao(prog, dados, graduacao_id=None):
     """(promoção, índice) de uma inscrição, respeitando salto de faixa.
 

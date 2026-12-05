@@ -518,7 +518,11 @@ def programa_apostilas():
         if not escolhidos and not faixas:
             flash("Marque ao menos um aluno ou uma faixa para imprimir.", "warning")
             return redirect(voltar)
-        pares = [(a, a["sit"]["promocao"]) for a in escolhidos]
+        # Acumulado vale também para aluno marcado: antes só a apostila sem
+        # nome somava as faixas, e a do aluno vinha sem as técnicas da faixa
+        # que ele já tem.
+        pares = [(a, exf.acumular_promocao(prog, a["sit"]["promocao"]) if acumulado
+                  else a["sit"]["promocao"]) for a in escolhidos]
         # Faixa sem aluno: a apostila sai sem nome, com o material daquela
         # promoção ou, no acumulado, de todas até ela.
         pares += [(None, exf.promocao_acumulada(prog, i) if acumulado else prog[i])
@@ -612,7 +616,9 @@ def evento_apostilas(evento_id):
                          academia_id=esc.get("academia_id"))
         pedidos = set(request.args.getlist("aluno_id", type=int))
         todos = _alunos_do_exame(cur, esc, ev, prog)
-        escolhidos = [(a, p) for a, p in todos if not pedidos or a["id"] in pedidos]
+        acumulado = request.args.get("acumulado") == "1"
+        escolhidos = [(a, exf.acumular_promocao(prog, p) if acumulado else p)
+                      for a, p in todos if not pedidos or a["id"] in pedidos]
         if not escolhidos:
             flash("Ninguém com faixa definida para imprimir — nem inscrito, nem "
                   "candidato na academia escolhida.", "warning")
