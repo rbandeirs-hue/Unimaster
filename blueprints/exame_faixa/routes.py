@@ -490,6 +490,43 @@ def programa():
         conn.close()
 
 
+@bp_exame_faixa.route("/imprimir")
+@login_required
+def imprimir():
+    """Página para escolher o que imprimir: faixas (só a promoção ou o material
+    acumulado desde a primeira) e, com academia escolhida, alunos com o nome.
+
+    A impressão em si é a de `programa_apostilas`; aqui é só a escolha, com
+    espaço para ver de relance quantas técnicas sai em cada opção.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        esc, erro = _exige_escopo(cur)
+        if erro:
+            return erro
+        prog = exf.programa(cur, esc["id_assoc"])
+        grupos = [g for g in exf.GRUPOS if g["chave"] != "teoria"]
+        faixas = []
+        for i, p in enumerate(prog):
+            faixas.append({
+                "indice": i, "de": p["de"], "para": p["para"],
+                "cores_de": p["cores_de"], "cores_para": p["cores_para"],
+                "n": sum(len(exf.itens(p, g["chave"])) for g in grupos),
+                "n_acum": sum(len(exf.itens_acumulados(prog, i, g["chave"])) for g in grupos),
+            })
+        alunos = [_item_apostila(a["id"], a["nome"], a["sit"].get("promocao"))
+                  for a in _alunos_para_apostila(cur, esc, prog)]
+        marcadas = {i for i in request.args.getlist("faixa", type=int) if 0 <= i < len(prog)}
+        return render_template(
+            "exame_faixa/imprimir.html", esc=esc, abas=_abas(esc, "imprimir"),
+            seletor_academia=True, faixas=faixas, alunos=alunos, marcadas=marcadas,
+            acumulado=request.args.get("acumulado") == "1")
+    finally:
+        cur.close()
+        conn.close()
+
+
 @bp_exame_faixa.route("/programa/apostilas")
 @login_required
 def programa_apostilas():

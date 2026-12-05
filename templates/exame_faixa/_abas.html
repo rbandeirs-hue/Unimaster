@@ -6,6 +6,7 @@
         ('alunos',   'Alunos aptos',     'exame_faixa.alunos'),
         ('exames',   'Exames',           'exame_faixa.exames'),
         ('programa', 'Programa',         'exame_faixa.programa'),
+        ('imprimir', 'Imprimir material', 'exame_faixa.imprimir'),
         ('precos',   'Tabela de preços', 'exame_faixa.precos')] %}
     <a href="{{ url_for(endpoint, **abas.kw) }}" class="lst-aba{% if abas.ativa == chave %} is-ativa{% endif %}">{{ nome }}{% if chave == 'alunos' and contagem is defined and contagem.apto %} <span class="lst-aba__n">{{ contagem.apto }}</span>{% endif %}</a>
     {% endfor %}

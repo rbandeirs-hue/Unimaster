@@ -1,0 +1,179 @@
+{% extends "base_app.html" %}
+{% block conteudo_classe %}exf-tela{% endblock %}
+{% from 'exame_faixa/_macros.html' import obi with context %}
+{% set menu_ativo = 'exame_faixa' %}
+{% block title %}Exame de faixa — imprimir material{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ asset('css/exame_faixa.css') }}">{% endblock %}
+
+{% block pagina_titulo %}Exame de faixa{% endblock %}
+{% block pagina_subtitulo %}Escolha as faixas (e, se quiser, os alunos) e imprima as apostilas de estudo.{% endblock %}
+
+{% block content %}
+{% include 'exame_faixa/_abas.html' %}
+<style>
+  .imp-tipo { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .6rem; margin-bottom: 1.2rem; }
+  .imp-tipo label { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem 1rem; border: 1px solid var(--sh-line, #e6e4e0);
+                    border-radius: 12px; cursor: pointer; background: var(--sh-surface, #fff); }
+  .imp-tipo label:has(input:checked) { border-color: var(--sh-red, #e4001b); box-shadow: inset 0 0 0 1px var(--sh-red, #e4001b); }
+  .imp-tipo input { margin-top: .2rem; accent-color: var(--sh-red, #e4001b); }
+  .imp-tipo b { display: block; }
+  .imp-tipo small { color: var(--sh-ink-soft, #6b6862); }
+
+  .imp-secao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .6rem; }
+  .imp-secao h2 { font-size: 1rem; font-weight: 700; margin: 0; }
+  .imp-secao .sh__btn { padding: .3rem .7rem; font-size: .82rem; }
+
+  .imp-faixas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; margin-bottom: 1.6rem; }
+  .imp-faixa { display: flex; gap: .7rem; align-items: center; padding: .75rem .9rem; border: 1px solid var(--sh-line, #e6e4e0);
+               border-radius: 12px; cursor: pointer; background: var(--sh-surface, #fff); min-width: 0; }
+  .imp-faixa:has(input:checked) { border-color: var(--sh-red, #e4001b); box-shadow: inset 0 0 0 1px var(--sh-red, #e4001b); }
+  .imp-faixa input { accent-color: var(--sh-red, #e4001b); flex: 0 0 auto; }
+  .imp-faixa__txt { min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+  .imp-faixa__nome { font-weight: 700; display: flex; align-items: center; gap: .45rem; }
+  .imp-faixa__de { font-size: .78rem; color: var(--sh-ink-soft, #6b6862); }
+  .imp-faixa__n { font-size: .8rem; color: var(--sh-ink-soft, #6b6862); }
+  .imp-faixa__n b { color: var(--sh-ink, #1c1c1c); }
+
+  .imp-busca { max-width: 320px; }
+  .imp-alunos { list-style: none; margin: 0 0 1.6rem; padding: 0; border: 1px solid var(--sh-line, #e6e4e0); border-radius: 12px;
+                background: var(--sh-surface, #fff); max-height: 420px; overflow-y: auto; }
+  .imp-alunos li + li { border-top: 1px solid var(--sh-line, #e6e4e0); }
+  .imp-alunos label { display: flex; align-items: center; gap: .7rem; padding: .6rem .9rem; cursor: pointer; }
+  .imp-alunos input { accent-color: var(--sh-red, #e4001b); }
+  .imp-alunos .imp-nome { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .imp-alunos .imp-destino { font-size: .82rem; color: var(--sh-ink-soft, #6b6862); white-space: nowrap; }
+  .imp-alunos li[hidden] { display: none; }
+
+  .imp-barra { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+               gap: .6rem; padding: .8rem 1rem; margin: 0 -.25rem; border: 1px solid var(--sh-line, #e6e4e0); border-radius: 14px;
+               background: var(--sh-surface, #fff); box-shadow: 0 -6px 18px rgba(0,0,0,.06); }
+  .imp-barra__resumo { font-size: .92rem; }
+  .imp-barra__resumo small { display: block; color: var(--sh-ink-soft, #6b6862); }
+  @media (max-width: 560px) {
+    .imp-barra .sh__btn { flex: 1 1 100%; justify-content: center; }
+    .imp-alunos .imp-destino { display: none; }
+  }
+</style>
+
+<form method="GET" action="{{ url_for('exame_faixa.programa_apostilas') }}" target="_blank" id="imp-form">
+  {% if esc.academia_id %}<input type="hidden" name="academia_id" value="{{ esc.academia_id }}">{% endif %}
+
+  <div class="imp-tipo" role="radiogroup" aria-label="Que material imprimir">
+    <label>
+      <input type="radio" name="acumulado" value="0" {{ 'checked' if not acumulado }}>
+      <span><b>Só o que a faixa cobra</b><small>O conteúdo da promoção escolhida, com a revisão das faixas anteriores em lista.</small></span>
+    </label>
+    <label>
+      <input type="radio" name="acumulado" value="1" {{ 'checked' if acumulado }}>
+      <span><b>Material acumulado</b><small>Tudo desde a primeira faixa até a escolhida, com explicação e vídeo de cada técnica.</small></span>
+    </label>
+  </div>
+
+  <div class="imp-secao">
+    <h2>Faixas <span class="u-muted u-fs-sm" style="font-weight:400">— apostila sem nome, para o caderno da turma</span></h2>
+    <span style="display:flex; gap:.4rem">
+      <button type="button" class="sh__btn" data-marcar="faixa">Marcar todas</button>
+      <button type="button" class="sh__btn" data-limpar="faixa">Limpar</button>
+    </span>
+  </div>
+  <div class="imp-faixas">
+    {% for f in faixas %}
+    <label class="imp-faixa">
+      <input type="checkbox" class="form-check-input" name="faixa" value="{{ f.indice }}" {{ 'checked' if f.indice in marcadas }}>
+      <span class="imp-faixa__txt">
+        <span class="imp-faixa__nome">{{ obi(f.cores_para) }} {{ f.para }}</span>
+        <span class="imp-faixa__de">vindo da {{ f.de }}</span>
+        <span class="imp-faixa__n" data-n="{{ f.n }}" data-n-acum="{{ f.n_acum }}"><b>{{ f.n_acum if acumulado else f.n }}</b> técnica{{ 's' if (f.n_acum if acumulado else f.n) != 1 }}</span>
+      </span>
+    </label>
+    {% else %}
+    <p class="lst-vazio">O programa da associação ainda não tem faixas cadastradas.</p>
+    {% endfor %}
+  </div>
+
+  {% if alunos %}
+  <div class="imp-secao">
+    <h2>Alunos <span class="u-muted u-fs-sm" style="font-weight:400">— uma apostila com o nome de cada um, na faixa do próximo exame dele</span></h2>
+    <span style="display:flex; gap:.4rem; flex-wrap:wrap">
+      <input type="search" class="u-campo__controle imp-busca" id="imp-busca" placeholder="Buscar aluno" aria-label="Buscar aluno">
+      <button type="button" class="sh__btn" data-marcar="aluno_id">Marcar visíveis</button>
+      <button type="button" class="sh__btn" data-limpar="aluno_id">Limpar</button>
+    </span>
+  </div>
+  <ul class="imp-alunos" id="imp-alunos">
+    {% for a in alunos %}
+    <li data-nome="{{ (a.nome or '')|lower }}">
+      <label>
+        <input type="checkbox" class="form-check-input" name="aluno_id" value="{{ a.id }}">
+        <span class="imp-nome">{{ a.nome }}</span>
+        <span class="imp-destino">{{ a.de }} → <strong>{{ a.para }}</strong>{% if a.salto %} <span class="lst-tag">salto</span>{% endif %}</span>
+      </label>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif not esc.academia_id %}
+  <p class="u-muted u-fs-sm" style="margin:-.6rem 0 1.4rem">Para imprimir com o nome dos alunos, escolha uma academia no seletor acima.</p>
+  {% endif %}
+
+  <div class="imp-barra">
+    <span class="imp-barra__resumo" id="imp-resumo" aria-live="polite">Nada marcado<small>Marque ao menos uma faixa ou um aluno.</small></span>
+    <button type="submit" class="sh__btn sh__btn--forte" id="imp-botao" disabled><i class="bi bi-printer"></i> Abrir para imprimir</button>
+  </div>
+</form>
+
+<script>
+(function () {
+  var form = document.getElementById('imp-form');
+  var resumo = document.getElementById('imp-resumo');
+  var botao = document.getElementById('imp-botao');
+  function marcados(nome) { return form.querySelectorAll('input[name="' + nome + '"]:checked').length; }
+  function plural(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
+
+  function atualizar() {
+    var acum = form.querySelector('input[name="acumulado"]:checked').value === '1';
+    // Contagem de técnicas de cada faixa conforme o tipo de material.
+    form.querySelectorAll('.imp-faixa__n').forEach(function (el) {
+      var n = Number(acum ? el.dataset.nAcum : el.dataset.n);
+      el.innerHTML = '<b>' + n + '</b> técnica' + (n === 1 ? '' : 's');
+    });
+    var f = marcados('faixa'), a = marcados('aluno_id');
+    botao.disabled = !(f || a);
+    if (!f && !a) {
+      resumo.innerHTML = 'Nada marcado<small>Marque ao menos uma faixa ou um aluno.</small>';
+      return;
+    }
+    var partes = [];
+    if (f) partes.push(plural(f, 'faixa', 'faixas'));
+    if (a) partes.push(plural(a, 'aluno', 'alunos'));
+    resumo.innerHTML = plural(f + a, 'apostila', 'apostilas') + ' · ' + partes.join(' e ') +
+      '<small>' + (acum ? 'Material acumulado desde a primeira faixa' : 'Só o que cada faixa cobra') + '</small>';
+  }
+
+  form.addEventListener('change', atualizar);
+  form.querySelectorAll('[data-marcar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      form.querySelectorAll('input[name="' + b.dataset.marcar + '"]').forEach(function (c) {
+        if (!c.closest('li[hidden]')) c.checked = true;
+      });
+      atualizar();
+    });
+  });
+  form.querySelectorAll('[data-limpar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      form.querySelectorAll('input[name="' + b.dataset.limpar + '"]').forEach(function (c) { c.checked = false; });
+      atualizar();
+    });
+  });
+  var busca = document.getElementById('imp-busca');
+  if (busca) {
+    busca.addEventListener('input', function () {
+      var q = busca.value.trim().toLowerCase();
+      document.querySelectorAll('#imp-alunos li').forEach(function (li) {
+        li.hidden = !!q && li.dataset.nome.indexOf(q) === -1;
+      });
+    });
+  }
+  atualizar();
+})();
+</script>
+{% endblock %}
