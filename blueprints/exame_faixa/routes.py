@@ -440,7 +440,13 @@ def _alunos_para_apostila(cur, esc, prog):
     """
     if not (esc.get("academia_id") and prog):
         return []
-    alunos = _alunos_com_situacao(cur, [esc["academia_id"]], prog)
+    # Idade e carência no dia do próximo exame, como na aba Alunos. Com a data
+    # de hoje, quem faz aniversário até a prova saía com a faixa errada: aluno
+    # que completa 10 anos no dia do exame de dezembro (vai para Azul) recebia a
+    # apostila de Cinza.
+    proximo = _proximo_exame(cur, esc)
+    alunos = _alunos_com_situacao(cur, [esc["academia_id"]], prog,
+                                  data_ref=proximo["data_exame"] if proximo else None)
     return [a for a in alunos if a["sit"].get("promocao")]
 
 
