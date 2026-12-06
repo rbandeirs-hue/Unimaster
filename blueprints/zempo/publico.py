@@ -17,6 +17,8 @@ import os
 import re
 from datetime import datetime
 
+from utils import limite_tentativas as limite
+
 from flask import (Blueprint, abort, current_app, flash, redirect,
                    render_template, request, url_for)
 
@@ -155,6 +157,15 @@ def consultar(token):
         if not _data_iso_valida(nascimento):
             flash("Informe a data de nascimento do aluno.", "warning")
             return redirect(url_for("zempo_publico.inicio", token=token))
+        # Sem limite, a data de nascimento se acha por tentativa (são poucas
+        # dezenas de milhares de datas). 5 erros por CPF e 30 consultas por IP
+        # a cada hora.
+        ip = request.remote_addr or "?"
+        if limite.excedeu(f"zempo:cpf:{cpf_digitos}", 5, 60) \
+                or limite.excedeu(f"zempo:ip:{ip}", 30, 60):
+            flash("Muitas tentativas. Aguarde uma hora ou fale com a sua academia.", "warning")
+            return redirect(url_for("zempo_publico.inicio", token=token))
+        limite.registrar(f"zempo:ip:{ip}", 60)
 
         cpf_fmt = mapper._cpf_formatado(cpf_digitos)
         aluno, origem = _buscar_no_sistema(cur, cpf_digitos, assoc["id"])
@@ -163,6 +174,7 @@ def consultar(token):
         # CPF não é segredo: a ficha (endereço, RG, pais, foto) só aparece se a
         # data de nascimento também bater. A mensagem não diz qual dos dois errou.
         if aluno and not _nascimento_confere(aluno.get("data_nascimento"), nascimento):
+            limite.registrar(f"zempo:cpf:{cpf_digitos}", 60)
             flash(_MSG_NAO_CONFERE, "warning")
             return redirect(url_for("zempo_publico.inicio", token=token))
 
@@ -175,6 +187,7 @@ def consultar(token):
         else:
             valores, aviso = _valores_do_zempo(assoc, cpf_digitos)
             if valores.get("data_nascimento") and valores["data_nascimento"] != nascimento:
+                limite.registrar(f"zempo:cpf:{cpf_digitos}", 60)
                 flash(_MSG_NAO_CONFERE, "warning")
                 return redirect(url_for("zempo_publico.inicio", token=token))
             origem = "zempo" if valores else "novo"
@@ -333,8 +346,9 @@ def enviar(token):
         if len(cpf_digitos) == 11:
             existente, _ = _buscar_no_sistema(cur, cpf_digitos, assoc["id"])
             if existente:
-                if not _nascimento_confere(existente.get("data_nascimento"),
-                                           valores.get("data_nascimento")):
+                if limite.excedeu(f"zempo:cpf:{cpf_digitos}", 5, 60) or not _nascimento_confere(
+                        existente.get("data_nascimento"), valores.get("data_nascimento")):
+                    limite.registrar(f"zempo:cpf:{cpf_digitos}", 60)
                     flash(_MSG_NAO_CONFERE, "warning")
                     return redirect(url_for("zempo_publico.inicio", token=token))
                 aluno_id = existente["id"]

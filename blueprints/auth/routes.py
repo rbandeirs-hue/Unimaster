@@ -6,8 +6,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from config import get_db_connection
 from .user_model import Usuario
 from utils import dominio_academia
+from utils import limite_tentativas as limite
 from utils.email_utils import enviar_email_redefinicao_senha
 from datetime import datetime, timedelta
+import os
 import secrets
 import re
 
@@ -34,6 +36,18 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 _MAX_TENTATIVAS = 5        # bloqueio após N falhas consecutivas
 _BLOQUEIO_MINUTOS = 15     # duração do bloqueio
+# No servidor (utils/limite_tentativas): por conta, o mesmo limite; por IP, mais
+# folga, porque uma academia inteira pode sair pelo mesmo IP.
+_MAX_POR_IP = 20
+
+
+def _chaves_servidor(ip, identificador):
+    conta = _so_digitos(identificador) if len(_so_digitos(identificador)) == 11 \
+        else (identificador or "").strip().lower()
+    chaves = [(f"login:ip:{ip}", _MAX_POR_IP)]
+    if conta:
+        chaves.append((f"login:conta:{conta}", _MAX_TENTATIVAS))
+    return chaves
 
 
 def _chave_brute(ip: str) -> str:
@@ -115,13 +129,15 @@ def _limpar_falhas(ip: str):
 def login():
     if request.method == "POST":
         ip = request.remote_addr or "unknown"
+        identificador = (request.form.get("cpf") or request.form.get("email") or "").strip()
+        chaves_srv = _chaves_servidor(ip, identificador)
         bloqueado, restante = _verificar_bloqueio(ip)
+        if not bloqueado and any(limite.excedeu(c, m, _BLOQUEIO_MINUTOS) for c, m in chaves_srv):
+            bloqueado, restante = True, _BLOQUEIO_MINUTOS * 60
         if bloqueado:
             minutos = max(1, restante // 60)
             flash(f"Muitas tentativas incorretas. Aguarde {minutos} minuto(s) antes de tentar novamente.", "danger")
             return render_template("login.html")
-
-        identificador = (request.form.get("cpf") or request.form.get("email") or "").strip()
         senha = request.form.get("senha")
 
         conn = get_db_connection()
@@ -156,6 +172,8 @@ def login():
 
         if not usuario:
             _registrar_falha(ip)
+            for c, _m in chaves_srv:
+                limite.registrar(c, _BLOQUEIO_MINUTOS)
             flash(_mensagem_falha(ip), "danger")
             cur.close()
             conn.close()
@@ -172,6 +190,8 @@ def login():
         # --------------------------------------------
         if not check_password_hash(usuario["senha"], senha):
             _registrar_falha(ip)
+            for c, _m in chaves_srv:
+                limite.registrar(c, _BLOQUEIO_MINUTOS)
             flash(_mensagem_falha(ip), "danger")
             cur.close()
             conn.close()
@@ -209,6 +229,10 @@ def login():
         # 4️⃣ Logar usuário
         # --------------------------------------------
         _limpar_falhas(ip)
+        # Acertou: zera só a conta. O IP segue contando (senão quem tem uma conta
+        # válida intercalaria logins certos para zerar o contador).
+        for c, _m in chaves_srv[1:]:
+            limite.limpar(c)
         # Entrada limpa: sem isso, quem entra depois de outro usuário no mesmo
         # navegador herda a academia e o modo de painel da sessão anterior.
         _limpar_contexto_sessao()
@@ -303,9 +327,10 @@ def esqueci_senha():
         desde = datetime.fromisoformat(dados_reset["desde"]) if dados_reset.get("desde") else datetime.now()
         if datetime.now() - desde > timedelta(minutes=15):
             dados_reset = {"n": 0, "desde": datetime.now().isoformat()}
-        if dados_reset.get("n", 0) >= 3:
+        if dados_reset.get("n", 0) >= 3 or limite.excedeu(f"reset:ip:{ip}", 5, 15):
             flash("Muitas solicitações. Aguarde 15 minutos antes de tentar novamente.", "warning")
             return render_template("auth/esqueci_senha.html")
+        limite.registrar(f"reset:ip:{ip}", 15)
         dados_reset["n"] = dados_reset.get("n", 0) + 1
         dados_reset.setdefault("desde", datetime.now().isoformat())
         session[chave_reset] = dados_reset
@@ -316,6 +341,10 @@ def esqueci_senha():
         if not email:
             flash("Por favor, informe seu e-mail.", "danger")
             return render_template("auth/esqueci_senha.html")
+        if limite.excedeu(f"reset:email:{email}", 3, 60):
+            flash("Muitas solicitações. Aguarde 15 minutos antes de tentar novamente.", "warning")
+            return render_template("auth/esqueci_senha.html")
+        limite.registrar(f"reset:email:{email}", 60)
         
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
@@ -363,7 +392,14 @@ def esqueci_senha():
             conn.commit()
             
             # Enviar email
-            base_url = request.url_root.rstrip("/")
+            # Nunca do cabeçalho Host cru: quem pede a troca escolheria o domínio
+            # do link (e receberia o token). Só domínio próprio já cadastrado
+            # de academia ou o endereço oficial.
+            if getattr(g, "academia_dominio", None):
+                base_url = f"https://{request.host}"
+            else:
+                base_url = (os.environ.get("PUBLIC_BASE_URL") or "").strip().rstrip("/") \
+                    or "https://rmservicosnet.com.br"
             email_enviado = enviar_email_redefinicao_senha(
                 email_destino=usuario["email"],
                 nome_usuario=usuario["nome"],
