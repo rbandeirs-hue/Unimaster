@@ -2382,6 +2382,37 @@ def _get_ids_academias(cur):
     return []
 
 
+_PAPEIS_EQUIPE_INSCRICAO = ("admin", "gestor_academia", "professor",
+                            "gestor_associacao", "gestor_federacao")
+
+
+def _pode_operar_inscricoes(cur, evento_id, academia_id):
+    """True se o usuário pode ver/operar as inscrições da academia neste evento.
+
+    O academia_id vem da URL/form: sem esta trava, qualquer logado lia os dados
+    pessoais (dados_form) e o token público de inscrição de outra academia, e
+    cancelava inscrições alheias. Vale a academia estar no escopo do usuário ou,
+    para a associação organizadora, o evento ser da associação dele. Aluno e
+    responsável não operam inscrições.
+    """
+    if not academia_id:
+        return False
+    if current_user.has_role("admin"):
+        return True
+    if not any(current_user.has_role(p) for p in _PAPEIS_EQUIPE_INSCRICAO):
+        return False
+    if int(academia_id) in _get_ids_academias(cur):
+        return True
+    if current_user.has_role("gestor_associacao"):
+        id_assoc = getattr(current_user, "id_associacao", None) or session.get("associacao_gerenciamento_id")
+        if id_assoc:
+            cur.execute("SELECT 1 FROM eventos_competicoes WHERE id = %s AND id_associacao = %s",
+                        (evento_id, id_assoc))
+            if cur.fetchone():
+                return True
+    return False
+
+
 def _back_por_tipo_e_modo(evento_id, tipo_filtro=None, cur=None):
     """Voltar de telas da competição: associação → painel; academia → lista com academia_id quando possível."""
     tipo = _as_texto_mysql(tipo_filtro) or "evento"
@@ -3815,6 +3846,11 @@ def inscritos(evento_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
+        if not _pode_operar_inscricoes(cur, evento_id, academia_id):
+            # academia_id vem da URL: sem isso, qualquer logado lia dados pessoais
+            # e o token de inscrição de outra academia.
+            flash("Acesso negado.", "danger")
+            return redirect(url_for("eventos_competicoes.lista"))
         cur.execute("""
             SELECT ec.id, ec.nome, ec.data_fim, ec.id_formulario, ec.tipo
             FROM eventos_competicoes ec
@@ -4495,6 +4531,10 @@ def cancelar_inscricao(evento_id, inscricao_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
+        if not _pode_operar_inscricoes(cur, evento_id, academia_id):
+            # academia_id vem do form: impede cancelar inscrição de outra academia.
+            flash("Acesso negado.", "danger")
+            return redirect(url_for("eventos_competicoes.lista"))
         # Verificar inscricao
         cur.execute("""
             SELECT i.id, i.status FROM eventos_competicoes_inscricoes i
@@ -8079,6 +8119,10 @@ def salvar_locais_inscricao(evento_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
+        if not _pode_operar_inscricoes(cur, evento_id, academia_id):
+            # academia_id vem do form: impede mexer nos locais de outra academia.
+            flash("Acesso negado.", "danger")
+            return redirect(url_for("eventos_competicoes.lista"))
         # Só locais da própria academia podem ser vinculados.
         cur.execute("SELECT id FROM locais_treino WHERE academia_id = %s", (academia_id,))
         validos = {r["id"] for r in cur.fetchall()}
@@ -8111,6 +8155,10 @@ def gerar_link_inscricao(evento_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
+        if not _pode_operar_inscricoes(cur, evento_id, academia_id):
+            # academia_id vem do form: impede gerar o link público de outra academia.
+            flash("Acesso negado.", "danger")
+            return redirect(url_for("eventos_competicoes.lista"))
         cur.execute(
             "SELECT id, token_inscricao, aderiu FROM eventos_competicoes_adesao "
             "WHERE evento_id = %s AND academia_id = %s", (evento_id, academia_id))

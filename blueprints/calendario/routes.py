@@ -132,6 +132,118 @@ def _get_nivel_e_id_usuario():
     return None, None
 
 
+# Quem é equipe de cada nível. Sem esta trava, o aluno (que cai no nível da
+# academia dele) criava, cancelava e aprovava eventos do calendário da academia.
+_PAPEIS_EQUIPE_NIVEL = {
+    'federacao': ('gestor_federacao',),
+    'associacao': ('gestor_associacao', 'gestor_federacao'),
+    'academia': ('gestor_academia', 'professor', 'gestor_associacao', 'gestor_federacao'),
+}
+
+
+def _get_nivel_gestao():
+    """(nivel, nivel_id) do contexto, só se o usuário for equipe desse nível.
+
+    Para telas que alteram o calendário (criar, cancelar, aprovar, sincronizar).
+    """
+    nivel, nivel_id = _get_nivel_e_id_usuario()
+    if not nivel or not nivel_id:
+        return None, None
+    if current_user.has_role('admin'):
+        return nivel, nivel_id
+    if session.get('modo_painel') in ('aluno', 'responsavel'):
+        return None, None
+    if any(current_user.has_role(p) for p in _PAPEIS_EQUIPE_NIVEL.get(nivel, ())):
+        return nivel, nivel_id
+    return None, None
+
+
+def _pode_ver_nivel(nivel, nivel_id):
+    """True se o usuário pertence ao nível pedido em ?nivel=&nivel_id=.
+
+    Antes qualquer logado via o calendário de qualquer academia/associação só
+    trocando a URL. Vale: o próprio contexto, academias às quais está ligado
+    (equipe ou aluno) e as associações/federações acima delas.
+    """
+    if current_user.has_role('admin'):
+        return True
+    if nivel not in ('federacao', 'associacao', 'academia') or not nivel_id:
+        return False
+    if (nivel, nivel_id) == _get_nivel_e_id_usuario():
+        return True
+    from utils.alunos_academias import aluno_vinculado_a_academia
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        eh_equipe = any(current_user.has_role(p) for p in _PAPEIS_EQUIPE_NIVEL['academia'])
+        cur.execute("SELECT id FROM alunos WHERE usuario_id = %s", (current_user.id,))
+        alunos_ids = [r['id'] for r in cur.fetchall()]
+
+        # Academias do usuário: vínculo de equipe e, como aluno, principal/adicional.
+        academias = set()
+        if eh_equipe:
+            cur.execute("SELECT academia_id FROM usuarios_academias WHERE usuario_id = %s",
+                        (current_user.id,))
+            academias |= {r['academia_id'] for r in cur.fetchall()}
+            if getattr(current_user, 'id_academia', None):
+                academias.add(current_user.id_academia)
+        if alunos_ids:
+            cur.execute("""SELECT id_academia AS id FROM alunos WHERE id IN (%s)
+                           UNION SELECT academia_id FROM alunos_academias WHERE aluno_id IN (%s)"""
+                        % (','.join(['%s'] * len(alunos_ids)), ','.join(['%s'] * len(alunos_ids))),
+                        tuple(alunos_ids) * 2)
+            academias |= {r['id'] for r in cur.fetchall() if r['id']}
+
+        associacoes = set()
+        if current_user.has_role('gestor_associacao') and getattr(current_user, 'id_associacao', None):
+            associacoes.add(current_user.id_associacao)
+        if academias:
+            cur.execute("SELECT DISTINCT id_associacao FROM academias WHERE id IN (%s)"
+                        % ','.join(['%s'] * len(academias)), tuple(academias))
+            associacoes |= {r['id_associacao'] for r in cur.fetchall() if r['id_associacao']}
+
+        federacoes = set()
+        if current_user.has_role('gestor_federacao') and getattr(current_user, 'id_federacao', None):
+            federacoes.add(current_user.id_federacao)
+        if associacoes:
+            cur.execute("SELECT DISTINCT id_federacao FROM associacoes WHERE id IN (%s)"
+                        % ','.join(['%s'] * len(associacoes)), tuple(associacoes))
+            federacoes |= {r['id_federacao'] for r in cur.fetchall() if r['id_federacao']}
+
+        if nivel == 'federacao':
+            return nivel_id in federacoes
+        if nivel == 'associacao':
+            if nivel_id in associacoes:
+                return True
+            if federacoes and current_user.has_role('gestor_federacao'):
+                cur.execute("SELECT 1 FROM associacoes WHERE id = %s AND id_federacao = %s",
+                            (nivel_id, current_user.id_federacao))
+                return cur.fetchone() is not None
+            return False
+        # nivel == 'academia'
+        if eh_equipe and nivel_id in academias:
+            return True
+        if any(aluno_vinculado_a_academia(cur, a, nivel_id) for a in alunos_ids):
+            return True
+        # Gestor de associação/federação vê as academias abaixo dele.
+        if current_user.has_role('gestor_associacao') and getattr(current_user, 'id_associacao', None):
+            cur.execute("SELECT 1 FROM academias WHERE id = %s AND id_associacao = %s",
+                        (nivel_id, current_user.id_associacao))
+            if cur.fetchone():
+                return True
+        if current_user.has_role('gestor_federacao') and getattr(current_user, 'id_federacao', None):
+            cur.execute("""SELECT 1 FROM academias ac
+                           JOIN associacoes ass ON ass.id = ac.id_associacao
+                           WHERE ac.id = %s AND ass.id_federacao = %s""",
+                        (nivel_id, current_user.id_federacao))
+            if cur.fetchone():
+                return True
+        return False
+    finally:
+        cur.close()
+        conn.close()
+
+
 def _get_academias_ids():
     """Retorna lista de IDs de academias que o usuário pode gerenciar."""
     if current_user.has_role('admin'):
@@ -562,7 +674,11 @@ def visualizar():
     if not nivel or not nivel_id:
         nivel = nivel_usuario
         nivel_id = nivel_id_usuario
-    
+    elif not _pode_ver_nivel(nivel, nivel_id):
+        # nivel/nivel_id vêm da URL: só níveis aos quais o usuário pertence.
+        flash('Você não tem permissão para ver este calendário.', 'warning')
+        return redirect(url_for('calendario.visualizar'))
+
     # Busca eventos do mês
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -1176,7 +1292,7 @@ def aluno_responsavel():
 @login_required
 def sincronizar():
     """Página de sincronização de eventos (feriados, PDF, turmas)."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         flash('Você não tem permissão para sincronizar eventos.', 'warning')
@@ -1240,7 +1356,7 @@ def sincronizar():
 @login_required
 def sincronizar_feriados():
     """Sincroniza feriados nacionais do Brasil via API. Apenas federação e associação."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         return jsonify({'success': False, 'error': 'Permissão negada'}), 403
@@ -1290,7 +1406,7 @@ def sincronizar_feriados():
 @login_required
 def sincronizar_turmas():
     """Sincroniza turmas da academia como eventos recorrentes."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if nivel != 'academia':
         flash('Apenas gestores de academia podem sincronizar turmas.', 'warning')
@@ -1403,7 +1519,7 @@ def _sincronizar_eventos_da_sede(academia_id):
 @login_required
 def sincronizar_sede():
     """Sincroniza todos os eventos e feriados da associação (sede) para a academia."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
 
     if nivel != 'academia':
         flash('Apenas academias podem sincronizar eventos da sede.', 'warning')
@@ -1680,7 +1796,7 @@ def _extrair_eventos_do_pdf(pdf_file):
 @login_required
 def sincronizar_pdf():
     """Upload de PDF e seleção de eventos para importar. Apenas federação e associação."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         flash('Você não tem permissão para sincronizar eventos.', 'warning')
@@ -1835,7 +1951,7 @@ def sincronizar_pdf():
 @login_required
 def conflitos_aula_feriado():
     """Lista conflitos (aula x feriado) pendentes para o gestor de academia resolver."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     if nivel != 'academia' or not nivel_id:
         flash('Acesso restrito aos gestores de academia.', 'warning')
         return redirect(url_for('painel.home'))
@@ -1862,7 +1978,7 @@ def conflitos_aula_feriado():
 @login_required
 def resolver_conflito(conflito_id):
     """Resolve conflito: cancelar aula ou confirmar aula."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     if nivel != 'academia' or not nivel_id:
         flash('Acesso restrito.', 'warning')
         return redirect(url_for('painel.home'))
@@ -1915,7 +2031,7 @@ def resolver_conflito(conflito_id):
 @login_required
 def novo_evento():
     """Criar novo evento."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         flash('Você não tem permissão para criar eventos.', 'warning')
@@ -2000,7 +2116,7 @@ def novo_evento():
 @login_required
 def aprovacoes():
     """Lista de eventos pendentes de aprovação."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         flash('Você não tem permissão para aprovar eventos.', 'warning')
@@ -2041,7 +2157,7 @@ def aprovacoes():
 @login_required
 def aprovar_evento(aprovacao_id):
     """Aprova um evento e replica para o nível da entidade."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         return jsonify({'success': False, 'error': 'Permissão negada'}), 403
@@ -2120,7 +2236,7 @@ def aprovar_evento(aprovacao_id):
 @login_required
 def rejeitar_evento(aprovacao_id):
     """Rejeita um evento."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         return jsonify({'success': False, 'error': 'Permissão negada'}), 403
@@ -2156,7 +2272,7 @@ def rejeitar_evento(aprovacao_id):
 @login_required
 def lista_eventos():
     """Lista eventos do calendário para gestores (com opção de cancelar)."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         flash('Você não tem permissão para gerenciar eventos.', 'warning')
@@ -2261,7 +2377,7 @@ def lista_eventos():
 @login_required
 def cancelar_evento(evento_id):
     """Cancela evento e propaga para eventos derivados (academias que aderiram)."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         flash('Permissão negada.', 'warning')
@@ -2348,7 +2464,7 @@ def cancelar_evento(evento_id):
 @login_required
 def criar_excecao(evento_id):
     """Cria exceção para evento recorrente (ex: cancelar aula em feriado)."""
-    nivel, nivel_id = _get_nivel_e_id_usuario()
+    nivel, nivel_id = _get_nivel_gestao()  # só equipe do nível altera o calendário
     
     if not nivel or not nivel_id:
         flash('Você não tem permissão para criar exceções.', 'warning')
