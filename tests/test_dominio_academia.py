@@ -88,13 +88,35 @@ def test_login_no_endereco_principal_continua_unimaster(app):
     assert "Judô Teste Clube" not in html
 
 
-def _logado(app, usuario_id=3):
+def _gestor_real():
+    """Um par (usuário, academia) em que o usuário é gestor de verdade.
+
+    Os papéis são por academia (MM-14): fixar "usuário 3 na academia 1" quebrou
+    quando o vínculo dele mudou. Só lê; sem gestor na base, o teste é pulado."""
+    from config import get_db_connection
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute("""SELECT ru.usuario_id, ru.academia_id FROM roles_usuario ru
+                       JOIN roles r ON r.id = ru.role_id
+                       JOIN usuarios_academias ua ON ua.usuario_id = ru.usuario_id AND ua.academia_id = ru.academia_id
+                       WHERE r.chave = 'gestor_academia' AND ru.academia_id > 0
+                       ORDER BY ru.usuario_id LIMIT 1""")
+        par = cur.fetchone()
+    finally:
+        conn.close()
+    if not par:
+        pytest.skip("nenhum gestor de academia na base")
+    return par["usuario_id"], par["academia_id"]
+
+
+def _logado(app, usuario_id=3, academia_id=None):
     c = app.test_client()
     with c.session_transaction(base_url=f"https://{HOST}") as s:
         s["_user_id"] = str(usuario_id)
         s["_fresh"] = True
         s["modo_painel"] = "academia"
-        s["academia_gerenciamento_id"] = MARCA["id"]
+        s["academia_gerenciamento_id"] = academia_id or MARCA["id"]
     return c
 
 
@@ -108,8 +130,12 @@ def test_quem_nao_e_da_academia_e_desconectado(app, monkeypatch):
 
 
 def test_quem_e_da_academia_ve_a_marca_no_shell(app, monkeypatch):
+    usuario_id, academia_id = _gestor_real()
+    marca = dict(MARCA, id=academia_id)
+    monkeypatch.setattr(dom, "academia_do_host",
+                        lambda host: dict(marca) if dom.host_da_requisicao(host) == HOST else None)
     monkeypatch.setattr(dom, "pode_entrar", lambda u, aid: True)
-    c = _logado(app)
+    c = _logado(app, usuario_id, academia_id)
     r = c.get("/academia/configuracoes", base_url=f"https://{HOST}")
     assert r.status_code == 200
     html = r.get_data(as_text=True)
