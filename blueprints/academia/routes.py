@@ -2820,6 +2820,11 @@ def cadastro_usuario():
             )
             if tem_role_responsavel:
                 aluno_ids_responsavel = [int(x) for x in request.form.getlist("aluno_ids") if str(x).strip().isdigit()]
+                # Só alunos desta academia: o id vinha do navegador, e um
+                # "responsável" de aluno alheio lia ficha, mensalidades e presenças.
+                from utils.alunos_academias import aluno_vinculado_a_academia
+                aluno_ids_responsavel = [a for a in aluno_ids_responsavel
+                                         if aluno_vinculado_a_academia(cur, a, academia_id)]
                 for aid in aluno_ids_responsavel:
                     cur.execute(
                         "INSERT IGNORE INTO responsavel_alunos (usuario_id, aluno_id) VALUES (%s, %s)",

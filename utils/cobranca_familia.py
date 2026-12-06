@@ -544,6 +544,19 @@ def baixar_grupo(grupo_id, valor_pago=None, gateway_nome="gateway", data_pagamen
     conn = get_db_connection()
     cur = conn.cursor()
     try:
+        # O grupo é fechado PRIMEIRO e só se ainda estava aberto: dois avisos
+        # simultâneos do mesmo pagamento passavam juntos pelo `status == pago`
+        # acima e lançavam as receitas dos irmãos em dobro.
+        cur.execute(
+            "UPDATE cobranca_grupo SET status='pago', valor_pago=%s, data_pagamento=%s "
+            "WHERE id=%s AND status <> 'pago'",
+            (recebido, dia, grupo_id),
+        )
+        if cur.rowcount != 1:
+            conn.rollback()
+            cur.close()
+            conn.close()
+            return True
         for i, v in rateio:
             # A baixa cai na tabela da origem do item: o grupo pode misturar
             # mensalidade e cobrança avulsa dos irmãos.
@@ -562,10 +575,6 @@ def baixar_grupo(grupo_id, valor_pago=None, gateway_nome="gateway", data_pagamen
                        WHERE id=%s AND status <> 'pago'""",
                     (dia, v, id_forma_pagamento, i["registro_id"]),
                 )
-        cur.execute(
-            "UPDATE cobranca_grupo SET status='pago', valor_pago=%s, data_pagamento=%s WHERE id=%s",
-            (recebido, dia, grupo_id),
-        )
         conn.commit()
     except Exception:
         conn.rollback()

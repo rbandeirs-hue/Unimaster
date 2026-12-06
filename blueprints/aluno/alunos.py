@@ -6325,6 +6325,23 @@ def registrar_desistencia(aluno_id):
 # `alunos.id_academia` segue sendo a principal (e o que conta nos relatórios);
 # estas rotas cuidam apenas dos vínculos adicionais.
 
+def _pode_gerir_vinculos(cur, aluno_id, academia_alvo=None):
+    """Quem mexe nos vínculos de academia do aluno: admin, ou quem administra a
+    academia PRINCIPAL dele. Para remover um vínculo, vale também quem administra
+    a academia que está sendo removida. Antes bastava o nome do papel: o gestor
+    de uma academia vinculava o aluno de outra à sua e passava a ver e editar a
+    ficha — e ainda podia torná-la a principal."""
+    if current_user.has_role("admin"):
+        return True
+    ids = set(_get_academias_ids() or [])
+    cur.execute("SELECT id_academia FROM alunos WHERE id = %s", (aluno_id,))
+    linha = cur.fetchone()
+    principal = (linha or {}).get("id_academia") if isinstance(linha, dict) else (linha or [None])[0]
+    if principal in ids:
+        return True
+    return academia_alvo is not None and academia_alvo in ids
+
+
 @bp_alunos.route("/<int:aluno_id>/academias", methods=["GET"])
 @login_required
 def academias_do_aluno_view(aluno_id):
@@ -6335,7 +6352,7 @@ def academias_do_aluno_view(aluno_id):
     try:
         cur.execute("SELECT id, nome, id_academia FROM alunos WHERE id = %s", (aluno_id,))
         aluno = cur.fetchone()
-        if not aluno:
+        if not aluno or not _pode_gerir_vinculos(cur, aluno_id):
             return jsonify({"erro": "Aluno não encontrado."}), 404
         return jsonify({
             "aluno": aluno["nome"],
@@ -6361,6 +6378,9 @@ def vincular_academia(aluno_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True, buffered=True)
     try:
+        if not _pode_gerir_vinculos(cur, aluno_id, None):
+            flash("Você não administra a academia deste aluno.", "danger")
+            return redirect(url_for("alunos.lista_alunos"))
         ok, mensagem = vincular(cur, aluno_id, academia_id, usuario_id=current_user.id)
         conn.commit()
         flash(mensagem, "success" if ok else "warning")
@@ -6384,6 +6404,9 @@ def desvincular_academia(aluno_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True, buffered=True)
     try:
+        if not _pode_gerir_vinculos(cur, aluno_id, academia_id):
+            flash("Você não administra a academia deste aluno.", "danger")
+            return redirect(url_for("alunos.lista_alunos"))
         ok, mensagem = desvincular(cur, aluno_id, academia_id)
         conn.commit()
         flash(mensagem, "success" if ok else "warning")
@@ -6412,6 +6435,9 @@ def tornar_principal_academia(aluno_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True, buffered=True)
     try:
+        if not _pode_gerir_vinculos(cur, aluno_id):
+            flash("Você não administra a academia deste aluno.", "danger")
+            return redirect(url_for("alunos.lista_alunos"))
         # A academia precisa estar entre os vínculos do aluno (mesma associação).
         cur.execute(
             "SELECT 1 FROM alunos_academias WHERE aluno_id = %s AND academia_id = %s",

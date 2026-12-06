@@ -728,6 +728,27 @@ def _get_academias_for_select():
     return rows
 
 
+def _alunos_fora_da_academia(aluno_ids, academia_id):
+    """Ids da lista que NÃO são alunos (principal ou vínculo) da academia.
+    Formulários de cobrança recebem aluno_id do navegador; sem isto, a cobrança
+    nascia numa academia para o aluno de outra — com nome, CPF e endereço dele
+    indo para o gateway e o WhatsApp de quem não tinha nada com ele."""
+    if not aluno_ids:
+        return []
+    from utils.alunos_academias import filtro_alunos_da_academia
+    trecho, params = filtro_alunos_da_academia(academia_id)
+    ph = ",".join(["%s"] * len(aluno_ids))
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(f"SELECT a.id FROM alunos a WHERE a.id IN ({ph}) AND {trecho}",
+                    tuple(aluno_ids) + tuple(params))
+        ok = {r[0] for r in cur.fetchall()}
+    finally:
+        conn.close()
+    return [a for a in aluno_ids if a not in ok]
+
+
 def _get_academias_ids():
     """Academias válidas para esta sessão (respeita a escolha da entrada)."""
     ids = _academias_ids_financeiro_brutas()
@@ -3369,16 +3390,19 @@ def webhook_asaas():
                     cur.execute(
                         """UPDATE mensalidade_aluno
                            SET status='pago', status_pagamento='pago', data_pagamento=CURDATE(), valor_pago=%s
-                           WHERE id=%s""",
+                           WHERE id=%s AND status <> 'pago'""",
                         (valor_pago, rec["id"]),
                     )
                 else:
                     cur.execute(
                         """UPDATE cobranca_avulsa
                            SET status='pago', data_pagamento=CURDATE(), valor_pago=%s
-                           WHERE id=%s""",
+                           WHERE id=%s AND status <> 'pago'""",
                         (valor_pago, rec["id"]),
                     )
+                if cur.rowcount != 1:  # outro aviso do mesmo pagamento chegou antes
+                    conn.rollback()
+                    return jsonify({"ok": True})
                 conn.commit()
                 # Confirmação de pagamento no WhatsApp (mensalidade ou avulsa, paga online)
                 try:
@@ -3463,18 +3487,26 @@ def _baixar_cobranca_paga(origem, registro_id, valor_pago, gateway_nome):
             _cg.resultado(_ev, "ja_pago" if rec else "nao_encontrado")
             return
         vp = valor_pago or rec["valor"]
+        # `status <> 'pago'` no próprio UPDATE: o gateway reenvia o aviso e dois
+        # podem chegar juntos. Os dois liam "pendente" no SELECT acima e os dois
+        # lançavam a receita. Só quem de fato mudou a linha segue adiante.
         if origem == "mensalidade":
             cur.execute(
                 """UPDATE mensalidade_aluno
                    SET status='pago', status_pagamento='pago', data_pagamento=CURDATE(), valor_pago=%s, pago_auto=1
-                   WHERE id=%s""",
+                   WHERE id=%s AND status <> 'pago'""",
                 (vp, rec["id"]),
             )
         else:
             cur.execute(
-                "UPDATE cobranca_avulsa SET status='pago', data_pagamento=CURDATE(), valor_pago=%s WHERE id=%s",
+                "UPDATE cobranca_avulsa SET status='pago', data_pagamento=CURDATE(), valor_pago=%s "
+                "WHERE id=%s AND status <> 'pago'",
                 (vp, rec["id"]),
             )
+        if cur.rowcount != 1:
+            conn.rollback()
+            _cg.resultado(_ev, "ja_pago")
+            return
         conn.commit()
         # Confirmação de pagamento no WhatsApp (mensalidade ou avulsa, paga online)
         try:
@@ -3703,6 +3735,14 @@ def _quitar_familia_se_grupo(registro_id, data_pagamento=None, origem="baixa man
     try:
         g = grupo_da_mensalidade(registro_id, tipo)
         if not g:
+            return None
+        # Os chamadores conferiam a academia do registro só DEPOIS desta função:
+        # um id de outra academia quitava a família de lá. Aqui o grupo tem de
+        # ser de uma academia do usuário; se não for, segue como cobrança
+        # individual e o chamador recusa pela própria checagem.
+        if g.get("id_academia") not in (_get_academias_ids() or []):
+            current_app.logger.warning("Baixa familiar recusada: grupo %s fora das academias do usuário %s",
+                                       g.get("id"), getattr(current_user, "id", None))
             return None
         itens = itens_do_grupo(g["id"])
         nomes = []
@@ -5897,6 +5937,9 @@ def gerar_cobranca():
         if not aluno_ids:
             flash("Selecione ao menos um aluno.", "danger")
             return _render_gerar_cobranca(academias, academia_id, id_acad, None, None, None, None)
+        if _alunos_fora_da_academia(aluno_ids, id_acad):
+            flash("Há aluno selecionado que não é desta academia.", "danger")
+            return _render_gerar_cobranca(academias, academia_id, id_acad, None, None, None, None)
 
         def _redirect_after_gerar():
             next_url = (request.form.get("next") or "").strip()
@@ -6247,6 +6290,17 @@ def aplicar_desconto():
             ad_id = request.form.get("aluno_desconto_id", type=int)
             if not aluno_id or not desconto_id:
                 flash("Parâmetros inválidos.", "danger")
+                conn.close()
+                return redirect(url_for("financeiro.aplicar_desconto", academia_id=academia_id))
+            # Aluno e desconto vêm do formulário: os dois têm de ser desta
+            # academia (antes, qualquer gestor cancelava o desconto de outra e
+            # as mensalidades 100% de lá voltavam a pendente).
+            from utils.alunos_academias import aluno_vinculado_a_academia
+            cur.execute("SELECT 1 FROM descontos WHERE id = %s AND id_academia = %s",
+                        (desconto_id, academia_id))
+            _desc_ok = cur.fetchone() is not None
+            if not (_desc_ok and aluno_vinculado_a_academia(cur, aluno_id, academia_id)):
+                flash("Desconto não encontrado nesta academia.", "danger")
                 conn.close()
                 return redirect(url_for("financeiro.aplicar_desconto", academia_id=academia_id))
             try:

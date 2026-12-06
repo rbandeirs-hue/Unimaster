@@ -379,6 +379,13 @@ def transferir(conn, cur, *, id_academia, id_conta_origem, id_conta_destino,
     valor = Decimal(str(valor))
     if valor <= 0:
         raise ErroFinanceiro("O valor da transferência precisa ser maior que zero.")
+    # As contas vêm do formulário: as duas têm de ser desta academia, senão o
+    # gestor de uma academia movia (e via) o saldo de outra.
+    cur.execute("SELECT COUNT(*) AS n FROM fin_contas WHERE id IN (%s, %s) AND id_academia = %s",
+                (id_conta_origem, id_conta_destino, id_academia))
+    _n = cur.fetchone()
+    if (_n["n"] if isinstance(_n, dict) else _n[0]) != 2:
+        raise ErroFinanceiro("Conta não encontrada nesta academia.")
 
     # Trava sempre na mesma ordem (menor id primeiro) para duas transferências
     # cruzadas não ficarem esperando uma pela outra.

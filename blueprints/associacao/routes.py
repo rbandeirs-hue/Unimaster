@@ -1242,6 +1242,12 @@ def editar_academia(academia_id):
             id_associacao = request.form.get("id_associacao") or None
         else:
             id_associacao = academia.get("id_associacao")
+        # Gestor de federação só move a academia para associação da própria federação.
+        if id_associacao and not eh_admin and current_user.has_role("gestor_federacao"):
+            cur.execute("SELECT 1 FROM associacoes WHERE id = %s AND id_federacao = %s",
+                        (id_associacao, getattr(current_user, "id_federacao", None)))
+            if not cur.fetchone():
+                id_associacao = academia.get("id_associacao")
         # Academia independente (sem associação) existe: o admin cadastra assim
         # e pode deixar ou tornar independente; quem não é admin mantém a que já
         # tem — inclusive nenhuma, senão o gestor da independente nunca salva.
@@ -1306,6 +1312,13 @@ def editar_academia(academia_id):
                     current_app.logger.error(f"Falha ao regenerar slug da academia {academia_id}: {_e}")
             # Troca do gestor responsável (substitui o atual pelo selecionado).
             novo_gestor_id = request.form.get("gestor_usuario_id", type=int)
+            # Só admin/associação/federação ou o gestor principal da academia
+            # trocam o gestor. Antes um professor vinculado mandava o próprio id
+            # e virava gestor_academia.
+            from utils.acesso_academia import escopo_amplo, eh_principal
+            if novo_gestor_id and not (escopo_amplo() or eh_principal(academia_id)):
+                flash("Só o gestor principal da academia pode trocar o gestor.", "warning")
+                novo_gestor_id = None
             if novo_gestor_id:
                 cur.execute(
                     "SELECT id, nome, id_associacao FROM usuarios WHERE id = %s", (novo_gestor_id,))

@@ -1433,6 +1433,10 @@ def cobrancas_gerar():
     if not alunos_ids:
         flash("Selecione ao menos um aluno.", "warning")
         return _volta("financeiro_painel.cobrancas", academia_id, mes=f"{ano:04d}-{mes:02d}")
+    from blueprints.financeiro.routes import _alunos_fora_da_academia
+    if _alunos_fora_da_academia(alunos_ids, academia_id):
+        flash("Há aluno selecionado que não é desta academia.", "danger")
+        return _volta("financeiro_painel.cobrancas", academia_id, mes=f"{ano:04d}-{mes:02d}")
     if not plano_id:
         flash("Selecione o plano que será cobrado.", "warning")
         return _volta("financeiro_painel.cobrancas", academia_id, mes=f"{ano:04d}-{mes:02d}")
@@ -2675,6 +2679,21 @@ def familias_ativar():
     return _volta("financeiro_painel.familias", academia_id, mes=f"{ano:04d}-{mes:02d}")
 
 
+def _da_academia(tabela, registro_id, academia_id):
+    """O registro (familia_cobranca / cobranca_grupo) é da academia da sessão?
+    As rotas de família recebiam o id da URL sem conferir o dono: o gestor de
+    uma academia desativava, remontava, cobrava e baixava a família de outra."""
+    assert tabela in ("familia_cobranca", "cobranca_grupo")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(f"SELECT 1 FROM {tabela} WHERE id = %s AND id_academia = %s",
+                    (registro_id, academia_id))
+        return cur.fetchone() is not None
+    finally:
+        conn.close()
+
+
 @bp_financeiro_painel.route("/familias/<int:familia_id>/desativar", methods=["POST"])
 @login_required
 def familias_desativar(familia_id):
@@ -2682,6 +2701,9 @@ def familias_desativar(familia_id):
     academia_id = _get_academia_id()
     if not academia_id:
         return _sem_academia()
+    if not _da_academia("familia_cobranca", familia_id, academia_id):
+        flash("Família não encontrada nesta academia.", "danger")
+        return _volta("financeiro_painel.familias", academia_id)
     from utils import cobranca_familia as cf
 
     ano, mes = _mes_ref()
@@ -2698,6 +2720,9 @@ def familias_montar(familia_id):
     academia_id = _get_academia_id()
     if not academia_id:
         return _sem_academia()
+    if not _da_academia("familia_cobranca", familia_id, academia_id):
+        flash("Família não encontrada nesta academia.", "danger")
+        return _volta("financeiro_painel.familias", academia_id)
     from utils import cobranca_familia as cf
 
     ano, mes = _mes_ref()
@@ -2728,6 +2753,9 @@ def familias_gerar_link(grupo_id):
     academia_id = _get_academia_id()
     if not academia_id:
         return _sem_academia()
+    if not _da_academia("cobranca_grupo", grupo_id, academia_id):
+        flash("Família não encontrada nesta academia.", "danger")
+        return _volta("financeiro_painel.familias", academia_id)
     from utils import cobranca_familia as cf
 
     ano, mes = _mes_ref()
@@ -2743,6 +2771,9 @@ def familias_baixar(grupo_id):
     academia_id = _get_academia_id()
     if not academia_id:
         return _sem_academia()
+    if not _da_academia("cobranca_grupo", grupo_id, academia_id):
+        flash("Família não encontrada nesta academia.", "danger")
+        return _volta("financeiro_painel.familias", academia_id)
     from utils import cobranca_familia as cf
 
     ano, mes = _mes_ref()

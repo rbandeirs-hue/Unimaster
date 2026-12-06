@@ -103,8 +103,10 @@ def vincular(cur, aluno_id, academia_id, usuario_id=None, permitir_outra_associa
     destino = cur.fetchone()
     if not destino:
         return False, "Academia não encontrada."
-    if (not permitir_outra_associacao and destino["assoc_aluno"]
-            and destino["id_associacao"] != destino["assoc_aluno"]):
+    # Aluno sem associação (academia independente) não tinha trava nenhuma:
+    # qualquer academia podia vinculá-lo e passar a ver a ficha.
+    if not permitir_outra_associacao and (
+            not destino["assoc_aluno"] or destino["id_associacao"] != destino["assoc_aluno"]):
         return False, "Só é possível vincular a academias da mesma associação."
 
     cur.execute(

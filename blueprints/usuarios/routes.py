@@ -298,10 +298,17 @@ def cadastro_usuario():
                 "WHERE REGEXP_REPLACE(COALESCE(cpf,''), '[^0-9]', '') = %s "
                 "AND (usuario_id IS NULL OR usuario_id = 0)"
             )
-            if academias_escolhidas:
-                ph = ",".join(["%s"] * len(academias_escolhidas))
+            # Sem academia marcada, a busca corria em TODAS: o gestor criava a
+            # conta com a senha dele e o CPF de um aluno de outra academia, e
+            # entrava como esse aluno. Fora o admin, só nas academias de quem cadastra.
+            onde = academias_escolhidas or (
+                None if current_user.has_role("admin")
+                else [a["id"] for a in (academias_disponiveis or [])])
+            if onde is not None:
+                onde = onde or [-1]
+                ph = ",".join(["%s"] * len(onde))
                 sql_busca += f" AND id_academia IN ({ph})"
-                params.extend(academias_escolhidas)
+                params.extend(onde)
             sql_busca += " LIMIT 1"
             cursor.execute(sql_busca, tuple(params))
             aluno_vinculado = cursor.fetchone()
