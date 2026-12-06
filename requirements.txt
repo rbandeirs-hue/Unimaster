@@ -11,7 +11,7 @@ Flask-Login==0.6.3
 Flask-WTF==1.2.2
 
 # Banco de Dados MySQL
-mysql-connector-python==9.1.0
+mysql-connector-python==9.7.0
 
 # Manipulação de Datas
 python-dateutil==2.8.2
