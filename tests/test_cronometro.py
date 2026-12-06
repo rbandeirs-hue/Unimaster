@@ -306,8 +306,10 @@ def test_abre_o_placar_com_os_nomes(cli):
     assert "cronometro_luta.js" in h and 'id="crLuta"' in h
     r = c.get(f"/cronometro/tela/luta?academia_id={A}&tempo=5")
     assert r.status_code == 302                                    # tempo curto demais volta com aviso
+    # Saiu das listas a pedido (b336b1a, FORA_DAS_LISTAS): o placar continua
+    # pela rota acima, mas o painel não mostra mais o cartão nem o formulário.
     h = c.get(f"/cronometro?academia_id={A}").get_data(as_text=True)
-    assert "Luta com placar" in h and 'list="crAlunos"' in h
+    assert "Luta com placar" not in h and 'list="crAlunos"' not in h
 
 
 def test_celular_comanda_o_placar(tv):
