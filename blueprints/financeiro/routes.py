@@ -2757,7 +2757,8 @@ def gerar_cobranca_asaas(ma_id):
         if not ma:
             flash("Cobrança não encontrada.", "danger")
             return redirect(destino)
-        if academia_id and ma["id_academia"] != academia_id and not current_user.has_role("admin"):
+        # Sem academia válida nega (antes, academia_id vazio liberava tudo).
+        if (not academia_id or ma["id_academia"] != academia_id) and not current_user.has_role("admin"):
             flash("Sem permissão para esta cobrança.", "danger")
             return redirect(destino)
         cfg = _gateway_config_academia(ma["id_academia"])
@@ -2831,7 +2832,8 @@ def gerar_cobranca_asaas_avulsa(av_id):
         if not ca:
             flash("Cobrança não encontrada.", "danger")
             return redirect(destino)
-        if academia_id and ca["id_academia"] != academia_id and not current_user.has_role("admin"):
+        # Sem academia válida nega (antes, academia_id vazio liberava tudo).
+        if (not academia_id or ca["id_academia"] != academia_id) and not current_user.has_role("admin"):
             flash("Sem permissão para esta cobrança.", "danger")
             return redirect(destino)
         cfg = _gateway_config_academia(ca["id_academia"])
@@ -3039,7 +3041,8 @@ def criar_assinatura_recorrente(aluno_id):
         if not al:
             flash("Aluno não encontrado.", "danger")
             return redirect(destino)
-        if academia_id and al["id_academia"] != academia_id and not current_user.has_role("admin"):
+        # Sem academia válida nega (antes, academia_id vazio liberava tudo).
+        if (not academia_id or al["id_academia"] != academia_id) and not current_user.has_role("admin"):
             flash("Sem permissão para este aluno.", "danger")
             return redirect(destino)
 
@@ -3138,7 +3141,8 @@ def assinatura_recorrente_link(assinatura_id):
     if not s:
         flash("Assinatura não encontrada.", "danger")
         return redirect(url_for("financeiro.mensalidades_alunos", academia_id=academia_id))
-    if academia_id and s["id_academia"] != academia_id and not current_user.has_role("admin"):
+    # Sem academia válida nega (antes, academia_id vazio liberava tudo).
+    if (not academia_id or s["id_academia"] != academia_id) and not current_user.has_role("admin"):
         flash("Sem permissão.", "danger")
         return redirect(url_for("financeiro.mensalidades_alunos", academia_id=academia_id))
     from utils.qrcode_util import gerar_qr_base64
@@ -3208,7 +3212,8 @@ def cancelar_assinatura_recorrente(assinatura_id):
         if not s:
             flash("Assinatura não encontrada.", "danger")
             return redirect(destino)
-        if academia_id and s["id_academia"] != academia_id and not current_user.has_role("admin"):
+        # Sem academia válida nega (antes, academia_id vazio liberava tudo).
+        if (not academia_id or s["id_academia"] != academia_id) and not current_user.has_role("admin"):
             flash("Sem permissão.", "danger")
             return redirect(destino)
         # Best-effort: cancelar no gateway
@@ -5511,6 +5516,11 @@ def cobrancas_por_aluno_json():
     aluno_id = request.args.get("aluno_id", type=int)
     if not aluno_id:
         return jsonify({"error": "aluno_invalido"}), 400
+    # Rota liberada para aluno/responsável: fora da equipe, só o próprio
+    # cadastro ou o de um dependente (senão lia as cobranças dos colegas).
+    from utils.permissoes import eh_gestao, aluno_e_do_usuario
+    if not eh_gestao() and not aluno_e_do_usuario(aluno_id):
+        return jsonify({"error": "sem_permissao"}), 403
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)

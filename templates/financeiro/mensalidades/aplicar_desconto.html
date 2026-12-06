@@ -302,11 +302,13 @@
                         const div = document.createElement('div');
                         div.className = 'p-2 border-bottom cursor-pointer aluno-item';
                         div.style.cursor = 'pointer';
-                        const inicial = (a.nome || '?').charAt(0).toUpperCase();
+                        // Nome e foto vêm do cadastro (que pode ser público): sempre escapados.
+                        function escH(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+                        const inicial = escH((a.nome || '?').charAt(0).toUpperCase());
                         const imgHtml = a.foto_url
-                            ? '<img src="' + a.foto_url + '" alt="" class="rounded-circle me-2 flex-shrink-0" style="width:36px;height:36px;object-fit:cover">'
+                            ? '<img src="' + escH(a.foto_url) + '" alt="" class="rounded-circle me-2 flex-shrink-0" style="width:36px;height:36px;object-fit:cover">'
                             : '<span class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center me-2 flex-shrink-0" style="width:36px;height:36px;font-size:0.9rem">' + inicial + '</span>';
-                        div.innerHTML = '<div class="d-flex align-items-center">' + imgHtml + '<span>' + (a.nome || '-') + '</span></div>';
+                        div.innerHTML = '<div class="d-flex align-items-center">' + imgHtml + '<span>' + escH(a.nome || '-') + '</span></div>';
                         div.addEventListener('click', function() {
                             alunoIdInput.value = a.id;
                             nomeAlunoSel.textContent = a.nome || '-';

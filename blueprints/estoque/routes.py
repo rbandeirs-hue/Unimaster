@@ -486,6 +486,19 @@ def _variacoes_do_contexto(ctx):
         conn.close()
 
 
+def _local_do_contexto(ctx, local_id):
+    """O local veio do formulário: só vale se for um dos locais deste contexto.
+
+    Sem isso, um gestor movimentava o depósito de outra academia trocando o id
+    no POST (a trava de `_mesmo_dono` só confere produto x local entre si).
+    """
+    try:
+        local_id = int(local_id)
+    except (TypeError, ValueError):
+        return False
+    return any(l["id"] == local_id for l in _locais(ctx))
+
+
 @bp_estoque.route("/movimentar", methods=["GET", "POST"])
 @login_required
 @permission_required("estoque_ver")
@@ -508,6 +521,14 @@ def movimentar():
 
         autorizar = (request.form.get("autorizar_negativo") == "1"
                      and current_user.has_permission("estoque_ajustar"))
+        # Local e aluno vêm do POST: precisam ser deste contexto (isolamento).
+        aluno_id = request.form.get("aluno_id", type=int) or None
+        if not _local_do_contexto(ctx, request.form.get("local_id")):
+            flash("Local de estoque inválido para este escopo.", "danger")
+            return redirect(url_for("estoque.movimentar"))
+        if aluno_id and aluno_id not in {a["id"] for a in _alunos(ctx)}:
+            flash("Aluno inválido para este escopo.", "danger")
+            return redirect(url_for("estoque.movimentar"))
         try:
             est.movimentar(
                 variacao_id=request.form.get("variacao_id", type=int),
@@ -516,7 +537,7 @@ def movimentar():
                 quantidade=request.form.get("quantidade"),
                 custo_unitario=request.form.get("custo_unitario", type=float),
                 observacao=(request.form.get("observacao") or "").strip() or None,
-                aluno_id=request.form.get("aluno_id", type=int) or None,
+                aluno_id=aluno_id,
                 usuario_id=current_user.id,
                 autorizar_negativo=autorizar)
             flash("Movimentação registrada.", "success")
@@ -557,6 +578,12 @@ def transferir():
     ctx = _exigir_contexto()
     if not ctx:
         return redirect(url_for("painel.home"))
+    # Origem e destino vêm do POST: os dois têm de ser locais deste contexto,
+    # senão dava para esvaziar (ou abastecer) o depósito de outra academia.
+    if not (_local_do_contexto(ctx, request.form.get("origem_local_id"))
+            and _local_do_contexto(ctx, request.form.get("destino_local_id"))):
+        flash("Local de estoque inválido para este escopo.", "danger")
+        return redirect(url_for("estoque.movimentar"))
     try:
         est.transferir(
             variacao_id=request.form.get("variacao_id", type=int),
@@ -780,6 +807,25 @@ def repasse_fechar():
 @login_required
 @permission_required("estoque_config")
 def repasse_quitar(fatura_id):
+    # Quem quita é a associação dona da fatura (como na tela, que só mostra o
+    # botão para ela). Antes não havia contexto: quitava fatura de qualquer um.
+    if not current_user.has_role("admin"):
+        ctx = _contexto()
+        if not ctx or ctx["tipo"] != "associacao":
+            flash("Só a associação registra o pagamento da fatura.", "warning")
+            return redirect(url_for("estoque.repasses"))
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        try:
+            cur.execute("SELECT id FROM estoque_repasse_fatura "
+                        "WHERE id = %s AND id_associacao = %s", (fatura_id, ctx["id"]))
+            dela = cur.fetchone()
+        finally:
+            cur.close()
+            conn.close()
+        if not dela:
+            flash("Fatura não encontrada.", "warning")
+            return redirect(url_for("estoque.repasses"))
     try:
         r = venda.quitar_fatura(fatura_id, usuario_id=current_user.id)
         flash(f"Fatura quitada: R$ {r['valor']:.2f}. "

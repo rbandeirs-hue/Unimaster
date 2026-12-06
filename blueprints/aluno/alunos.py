@@ -450,7 +450,10 @@ def salvar_imagem_base64(data_url, prefix):
     except Exception:
         return None
 
-    filename = f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S')}.png"
+    # Sufixo aleatório: /static/uploads é público, e id + data/hora (o padrão
+    # antigo) dava para adivinhar a foto de qualquer aluno (muitos menores).
+    import uuid
+    filename = f"{prefix}_{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex[:16]}.png"
     upload_folder = os.path.join(current_app.root_path, "static", "uploads")
     os.makedirs(upload_folder, exist_ok=True)
     filepath = os.path.join(upload_folder, filename)
@@ -3665,6 +3668,30 @@ def _academia_do_next(destino):
         return None
 
 
+def _graduacao_aluno_permitido(cur, aluno_id):
+    """True se o usuário pode lançar/apagar faixa deste aluno.
+
+    Lista de academias vazia NEGA (antes liberava tudo: professor sem
+    usuarios_academias mexia na faixa de qualquer aluno). Vale a academia
+    principal ou o vínculo adicional (alunos_academias).
+    """
+    if current_user.has_role("admin"):
+        return True
+    ids = _get_academias_ids() or []
+    if not ids:
+        return False
+    marcas = ", ".join(["%s"] * len(ids))
+    cur.execute(
+        f"""SELECT 1 FROM alunos a
+            WHERE a.id = %s
+              AND (a.id_academia IN ({marcas})
+                   OR EXISTS (SELECT 1 FROM alunos_academias aa
+                              WHERE aa.aluno_id = a.id AND aa.academia_id IN ({marcas})))
+            LIMIT 1""",
+        tuple([aluno_id] + list(ids) + list(ids)))
+    return cur.fetchone() is not None
+
+
 @bp_alunos.route("/ficha/<int:aluno_id>/graduacao", methods=["POST"])
 @login_required
 def registrar_graduacao(aluno_id):
@@ -3705,9 +3732,7 @@ def registrar_graduacao(aluno_id):
         if not al:
             flash("Aluno não encontrado.", "danger")
             return redirect(destino)
-        ids_permitidos = _get_academias_ids() or []
-        if ids_permitidos and al.get("id_academia") not in ids_permitidos \
-                and not current_user.has_role("admin"):
+        if not _graduacao_aluno_permitido(cur, aluno_id):
             flash("Sem permissão para este aluno.", "danger")
             return redirect(destino)
 
@@ -3783,14 +3808,12 @@ def excluir_graduacao(aluno_id, grad_id):
     db = get_db_connection()
     cur = db.cursor(dictionary=True)
     try:
-        ids_permitidos = _get_academias_ids() or []
         cur.execute("SELECT id_academia FROM alunos WHERE id = %s", (aluno_id,))
         al = cur.fetchone()
         if not al:
             flash("Aluno não encontrado.", "danger")
             return redirect(destino)
-        if ids_permitidos and al.get("id_academia") not in ids_permitidos \
-                and not current_user.has_role("admin"):
+        if not _graduacao_aluno_permitido(cur, aluno_id):
             flash("Sem permissão para este aluno.", "danger")
             return redirect(destino)
 

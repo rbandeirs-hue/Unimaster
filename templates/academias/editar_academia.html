@@ -251,13 +251,14 @@
                                         box.style.display = 'block'; return;
                                     }
                                     box.innerHTML = '';
+                                    function escH(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
                                     d.usuarios.forEach(function (u) {
                                         var a = document.createElement('button');
                                         a.type = 'button';
                                         a.className = 'list-group-item list-group-item-action';
-                                        a.innerHTML = '<strong>' + u.nome + '</strong>' +
-                                            (u.email ? '<br><span class="small text-muted">' + u.email + '</span>' : '') +
-                                            (u.cpf ? '<span class="small text-muted"> · ' + u.cpf + '</span>' : '');
+                                        a.innerHTML = '<strong>' + escH(u.nome) + '</strong>' +
+                                            (u.email ? '<br><span class="small text-muted">' + escH(u.email) + '</span>' : '') +
+                                            (u.cpf ? '<span class="small text-muted"> · ' + escH(u.cpf) + '</span>' : '');
                                         a.onclick = function () {
                                             hidden.value = u.id;
                                             selTxt.textContent = u.nome + (u.email ? ' (' + u.email + ')' : '');

@@ -228,9 +228,10 @@ def cadastrar(academia_id):
                    a.tel_comercial
                ) as telefone
         FROM usuarios u
+        -- ua antes de ru: o trecho de _papel_acad() cita ua.academia_id
+        INNER JOIN usuarios_academias ua ON ua.usuario_id = u.id AND ua.academia_id = %s
         INNER JOIN roles_usuario ru ON ru.usuario_id = u.id {_papel_acad()}
         INNER JOIN roles r ON r.id = ru.role_id
-        INNER JOIN usuarios_academias ua ON ua.usuario_id = u.id AND ua.academia_id = %s
         LEFT JOIN alunos a ON a.usuario_id = u.id AND a.ativo = 1 AND a.id_academia = %s
         WHERE u.ativo = 1
           AND (r.chave = 'professor' OR LOWER(r.nome) LIKE '%professor%')
@@ -246,6 +247,14 @@ def cadastrar(academia_id):
         usuario_id = int(usuario_id) if usuario_id and str(usuario_id).isdigit() else None
         if not usuario_id:
             flash("Selecione um usuário para vincular como professor.", "danger")
+            db.close()
+            return redirect(url_for("professores.cadastrar", academia_id=academia_id))
+        # O id vem do POST: só vale um dos usuários oferecidos na tela (vinculados
+        # a esta academia em usuarios_academias). Sem isso, enumerando ids, lia-se
+        # nome/e-mail/telefone de qualquer usuário e ele virava professor daqui.
+        if (not current_user.has_role("admin")
+                and usuario_id not in {x["id"] for x in usuarios}):
+            flash("Usuário não encontrado.", "danger")
             db.close()
             return redirect(url_for("professores.cadastrar", academia_id=academia_id))
         # Dados do professor são SEMPRE puxados do usuário (e telefone do aluno vinculado)
@@ -356,9 +365,10 @@ def editar(professor_id):
         f"""
         SELECT DISTINCT u.id, u.nome, u.email 
         FROM usuarios u
+        -- ua antes de ru: o trecho de _papel_acad() cita ua.academia_id
+        INNER JOIN usuarios_academias ua ON ua.usuario_id = u.id AND ua.academia_id = %s
         INNER JOIN roles_usuario ru ON ru.usuario_id = u.id {_papel_acad()}
         INNER JOIN roles r ON r.id = ru.role_id
-        INNER JOIN usuarios_academias ua ON ua.usuario_id = u.id AND ua.academia_id = %s
         WHERE u.ativo = 1
           AND (r.chave = 'professor' OR LOWER(r.nome) LIKE '%professor%' OR u.id = %s)
           AND (u.id NOT IN (SELECT usuario_id FROM professores WHERE usuario_id IS NOT NULL AND id_academia = %s AND professores.id != %s) OR u.id = %s)
@@ -375,6 +385,14 @@ def editar(professor_id):
         # Nome/e-mail/telefone do professor são SEMPRE os do usuário vinculado
         # (a edição desses dados é feita no cadastro de usuários).
         # Sem usuário vinculado, mantém os dados atuais do professor.
+        # Mesmo furo do cadastro: o id do POST tem de ser um dos oferecidos na
+        # tela (ou o já vinculado), senão vaza os dados de qualquer usuário.
+        if (usuario_id and not current_user.has_role("admin")
+                and usuario_id != professor.get("usuario_id")
+                and usuario_id not in {x["id"] for x in usuarios}):
+            flash("Usuário não encontrado.", "danger")
+            db.close()
+            return redirect(url_for("professores.editar", professor_id=professor_id))
         if usuario_id:
             cur.execute(
                 """

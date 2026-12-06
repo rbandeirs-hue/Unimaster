@@ -69,7 +69,9 @@ def _salvar_foto_precad_base64(data_url, prefix):
         img_data = base64.b64decode(encoded)
     except Exception:
         return None
-    filename = f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S')}.png"
+    # Sufixo aleatório: a pasta é pública e data/hora se adivinha.
+    import uuid
+    filename = f"{prefix}_{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex[:16]}.png"
     folder = os.path.join(current_app.root_path, "static", "uploads", UPLOAD_PRECAD)
     os.makedirs(folder, exist_ok=True)
     filepath = os.path.join(folder, filename)
