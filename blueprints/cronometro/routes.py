@@ -64,9 +64,14 @@ def _config_por_chave(cur, aid, chave, args):
     if chave in crono.PRONTOS:
         return dict(crono.PRONTOS[chave]), None
     if chave.startswith("m") and chave[1:].isdigit():
-        cfg = crono.obter(cur, aid, int(chave[1:]))
+        cfg, dona = crono.obter(cur, aid, int(chave[1:])), aid
+        if not cfg:
+            # Playlist de outra academia, disponível para todas: os blocos são os dela.
+            cfg, dona = crono.obter_compartilhada(cur, int(chave[1:]))
+            if cfg:
+                cfg["musica"] = ""      # a lista de música é da dona; aqui vale a desta academia
         if cfg and cfg.get("modo") == "playlist":
-            cfg = crono.expandir_playlist(cur, aid, cfg)
+            cfg = crono.expandir_playlist(cur, dona, cfg)
             if not cfg["sequencia"]:
                 return None, "Os blocos desta playlist foram excluídos."
         return (cfg, None) if cfg else (None, "Modelo não encontrado.")
@@ -114,7 +119,7 @@ def index():
         conn.close()
     editar = request.args.get("editar", type=int)
     em_edicao = next((m for m in modelos if m["id"] == editar), None)
-    pl_edicao = next((m for m in playlists if m["id"] == editar), None)
+    pl_edicao = next((m for m in playlists if m["id"] == editar and not m.get("de")), None)
     aba = request.args.get("aba") or ("playlists" if pl_edicao else "modelos")
     blocos = [_bloco(k, v) for k, v in crono.PRONTOS.items() if crono.chave_valida_bloco(k)]
     blocos += [_bloco(f"m{m['id']}", m["config"]) for m in modelos
@@ -148,7 +153,7 @@ def _cardapio(cur, aid, modelos=None, playlists=None):
                     "modo": m["config"].get("modo") or "rounds"})
     for m in playlists or []:
         out.append({"chave": f"m{m['id']}", "id": m["id"], "nome": m["config"]["nome"], "categoria": "Playlist",
-                    "tipo": "Playlist", "resumo": m["resumo_curto"], "modo": "playlist"})
+                    "tipo": "Playlist", "resumo": m["resumo_curto"], "modo": "playlist", "de": m.get("de")})
     return out
 
 
@@ -165,7 +170,9 @@ def _bloco(chave, cfg):
 
 
 def _salvos(cur, aid):
-    """(modelos, playlists) da academia, já com o resumo de cada um."""
+    """(modelos, playlists) da academia, já com o resumo de cada um. As
+    playlists padrão do sistema (de outras academias, marcadas pelo admin)
+    vêm no fim, com `de`: só para usar, não para editar."""
     modelos, playlists = [], []
     for m in crono.listar(cur, aid):
         if m["config"].get("modo") == "playlist":
@@ -173,6 +180,11 @@ def _salvos(cur, aid):
             playlists.append(dict(m, resumo=crono.resumo(exp), resumo_curto=crono.resumo_curto(exp)))
         else:
             modelos.append(dict(m, resumo=crono.resumo(m["config"])))
+    for m in crono.listar_compartilhadas(cur, aid):
+        exp = crono.expandir_playlist(cur, m["id_academia"], m["config"])
+        if exp["sequencia"]:
+            playlists.append(dict(m, resumo=crono.resumo(exp), resumo_curto=crono.resumo_curto(exp),
+                                  de="Padrão do sistema"))
     return modelos, playlists
 
 
@@ -257,7 +269,11 @@ def salvar_playlist():
         modelo_id = request.form.get("modelo_id", type=int)
         cfg, erro = crono.normalizar_playlist({
             "nome": request.form.get("nome"), "blocos": request.form.getlist("bloco"),
-            "musica": request.form.get("musica")})
+            "musica": request.form.get("musica"), "compartilhada": request.form.get("compartilhada")})
+        if cfg and not current_user.has_role("admin"):
+            # Padrão do sistema é coisa do admin: quem não é mantém como estava.
+            antes = crono.obter(cur, aid, modelo_id) if modelo_id else None
+            cfg["compartilhada"] = bool(antes and antes.get("compartilhada"))
         if erro:
             flash(erro, "warning")
             return redirect(url_for("cronometro.index", academia_id=aid, aba="playlists",
@@ -573,6 +589,11 @@ def controle_comando(codigo):
                 dados = {"valor": max(0, min(100, int(request.form.get("valor"))))}
             except (TypeError, ValueError):
                 return jsonify({"erro": "Volume inválido."}), 400
+        elif acao == "musica_faixa":
+            try:
+                dados = {"n": max(1, min(500, int(request.form.get("n"))))}
+            except (TypeError, ValueError):
+                return jsonify({"erro": "Faixa inválida."}), 400
         elif acao == "musica_lista":
             lista = (request.form.get("lista") or "").strip()[:60]
             t = _tema(cur, s["id_academia"], lista)

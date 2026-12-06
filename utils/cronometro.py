@@ -325,7 +325,10 @@ def normalizar_playlist(cfg):
     if len(blocos) > PLAYLIST_BLOCOS_MAX:
         return None, f"No máximo {PLAYLIST_BLOCOS_MAX} blocos por playlist."
     musica = (str(cfg.get("musica") or "")).strip()[:60]
-    return {"nome": nome, "modo": "playlist", "blocos": blocos, "musica": musica}, None
+    # Compartilhada = padrão do sistema (só o admin marca): aparece em todas as
+    # academias, só para usar; quem edita é a academia dona.
+    return {"nome": nome, "modo": "playlist", "blocos": blocos, "musica": musica,
+            "compartilhada": bool(cfg.get("compartilhada"))}, None
 
 
 def sequencia_de(cfg, bloco=None):
@@ -512,6 +515,41 @@ def obter(cur, id_academia, modelo_id):
         return None
     cfg["nome"] = r["nome"]
     return cfg
+
+
+def listar_compartilhadas(cur, id_academia):
+    """Playlists padrão do sistema guardadas em outras academias."""
+    garantir_tabela(cur)
+    cur.execute("""SELECT m.id, m.nome, m.config, m.id_academia, a.nome AS academia
+                   FROM cronometro_modelos m LEFT JOIN academias a ON a.id = m.id_academia
+                   WHERE m.id_academia <> %s AND m.config LIKE %s ORDER BY m.nome""",
+                (id_academia, '%"compartilhada": true%'))
+    out = []
+    for r in cur.fetchall():
+        try:
+            cfg = json.loads(r["config"])
+        except (TypeError, ValueError):
+            continue
+        if cfg.get("modo") != "playlist" or not cfg.get("compartilhada"):
+            continue
+        cfg["nome"] = r["nome"]
+        out.append({"id": r["id"], "config": cfg, "id_academia": r["id_academia"], "academia": r["academia"] or ""})
+    return out
+
+
+def obter_compartilhada(cur, modelo_id):
+    """(playlist, academia dona) de uma playlist padrão do sistema, ou (None, None)."""
+    garantir_tabela(cur)
+    cur.execute("SELECT id_academia, nome, config FROM cronometro_modelos WHERE id = %s", (modelo_id,))
+    r = cur.fetchone()
+    try:
+        cfg = json.loads(r["config"]) if r else None
+    except (TypeError, ValueError):
+        cfg = None
+    if not cfg or cfg.get("modo") != "playlist" or not cfg.get("compartilhada"):
+        return None, None
+    cfg["nome"] = r["nome"]
+    return cfg, r["id_academia"]
 
 
 def salvar(cur, id_academia, cfg, usuario_id, modelo_id=None):

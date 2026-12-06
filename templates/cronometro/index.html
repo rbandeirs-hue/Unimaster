@@ -190,7 +190,7 @@
   .cr-pl-titulo input { flex: 1; min-width: 0; border: 0; border-bottom: 1px dashed var(--sh-line, #e6e4e0); background: none;
                         font: inherit; color: inherit; padding: 0 0 .1rem; }
   .cr-pl-titulo input:focus { outline: none; border-bottom-color: var(--sh-red, #e4001b); }
-  .cr-blocos { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  .cr-blocos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   .cr-bloco { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border: 1px solid var(--sh-line, #e6e4e0);
               border-radius: 8px; background: var(--sh-surface, #fff); font-size: .88rem; }
   .cr-bloco__n { font-weight: 700; color: var(--sh-ink-soft, #6b6862); min-width: 1ch; }
@@ -205,6 +205,12 @@
   .cr-pl-rodape { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem;
                   padding-top: .8rem; border-top: 1px solid var(--sh-line, #e6e4e0); }
   .cr-pl-rodape b { color: var(--sh-ink, #1c1c1c); }
+  .cr-selo { display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; font-weight: 700; color: var(--sh-red, #e4001b);
+             background: color-mix(in srgb, var(--sh-red, #e4001b) 9%, transparent); border-radius: 999px; padding: .1rem .5rem;
+             vertical-align: middle; white-space: nowrap; }
+  .cr-pl-sistema { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: .55rem; font-size: .86rem; cursor: pointer; }
+  .cr-pl-sistema input { margin-top: .2rem; accent-color: var(--sh-red, #e4001b); }
+  .cr-pl-sistema small { display: block; color: var(--sh-ink-soft, #6b6862); }
   .cr-pl-musica { border: 0; background: none; font: inherit; color: var(--sh-ink, #1c1c1c); font-weight: 600; padding: 0; cursor: pointer; }
   .cr-solta { position: relative; display: block; border: 2px dashed var(--sh-line, #e6e4e0); border-radius: 10px; padding: 1.1rem;
               text-align: center; color: var(--sh-ink-soft, #6b6862); font-size: .88rem; cursor: pointer; }
@@ -219,7 +225,7 @@
               background: var(--sh-page-bg, #faf9f7); font-size: .88rem; }
   .cr-acoes { display: flex; justify-content: flex-end; }
   .cr-form input[type=radio], .cr-form input[type=checkbox] { accent-color: var(--sh-red, #e4001b); }
-  .cr-form { display: grid; gap: .8rem; }
+  .cr-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
   .cr-form label { display: flex; flex-direction: column; gap: .25rem; font-size: .84rem; }
   .cr-form .cr-check { flex-direction: row; align-items: center; gap: .5rem; font-size: .9rem; }
   .cr-form .cr-check input { width: auto; }
@@ -253,7 +259,7 @@
 {% macro cartao_timer(c) %}
 {% set url = url_for('cronometro.tela', chave=c.chave, academia_id=academia_id) %}
 <article class="cr-timer" data-cat="{{ c.categoria }}" data-chave="{{ c.chave }}">
-  <div class="cr-timer__etq">{{ c.categoria }} · {{ c.tipo }}</div>
+  <div class="cr-timer__etq">{{ c.categoria }} · {{ c.de or c.tipo }}</div>
   <h3 class="cr-timer__nome">{{ c.nome }}</h3>
   <div class="cr-timer__resumo">{{ c.resumo }}</div>
   <div class="cr-timer__acoes">
@@ -261,7 +267,7 @@
     {% if c.pronto and c.modo != 'progressivo' %}
     <button type="button" class="cr-timer__icone js-cr-base" data-config='{{ c.config|tojson|forceescape }}'
             title="Copiar para o editor e ajustar tempos ou rounds" aria-label="Ajustar {{ c.nome }}"><i class="bi bi-gear"></i></button>
-    {% elif not c.pronto %}
+    {% elif not c.pronto and not c.de %}
     <a class="cr-timer__icone" title="Editar" aria-label="Editar {{ c.nome }}"
        href="{{ url_for('cronometro.index', academia_id=academia_id, editar=c.id, aba='playlists' if c.modo == 'playlist' else None) }}{{ '#playlist' if c.modo == 'playlist' else '#editor' }}"><i class="bi bi-gear"></i></a>
     <form method="POST" action="{{ url_for('cronometro.excluir', modelo_id=c.id) }}" data-confirmar="Excluir &quot;{{ c.nome }}&quot;?">
@@ -529,11 +535,13 @@
 <div class="cr-grade" style="margin-bottom:1rem">
   {% for m in playlists %}
   <article class="cr-card">
-    <div class="cr-card__nome">{{ m.config.nome }}</div>
-    <div class="cr-card__resumo">{{ m.resumo }}{% if m.config.musica %} · música: {{ m.config.musica }}{% endif %}</div>
+    <div class="cr-card__nome">{{ m.config.nome }}
+      {% if m.de or m.config.compartilhada %}<span class="cr-selo" title="Aparece em todas as academias"><i class="bi bi-globe2" aria-hidden="true"></i> Padrão do sistema</span>{% endif %}</div>
+    <div class="cr-card__resumo">{{ m.resumo }}{% if m.config.musica and not m.de %} · música: {{ m.config.musica }}{% endif %}</div>
     <div class="cr-card__acoes">
       <a class="sh__btn sh__btn--forte" target="_blank" rel="noopener"
          href="{{ url_for('cronometro.tela', chave='m' ~ m.id, academia_id=academia_id) }}"><i class="bi bi-play-fill"></i> Abrir</a>
+      {% if not m.de %}
       <a class="sh__btn" href="{{ url_for('cronometro.index', academia_id=academia_id, editar=m.id, aba='playlists') }}#playlist">Editar</a>
       <form method="POST" action="{{ url_for('cronometro.excluir', modelo_id=m.id) }}"
             data-confirmar="Excluir a playlist &quot;{{ m.config.nome }}&quot;?">
@@ -542,6 +550,7 @@
         <input type="hidden" name="aba" value="playlists">
         <button type="submit" class="sh__btn" title="Excluir" aria-label="Excluir {{ m.config.nome }}"><i class="bi bi-trash"></i></button>
       </form>
+      {% endif %}
     </div>
   </article>
   {% endfor %}
@@ -583,6 +592,12 @@
           </select></label>
         <button type="button" class="sh__btn" id="crBlocoNovo">Adicionar</button>
       </div>
+      {% if current_user.has_role('admin') %}
+      <label class="cr-pl-sistema">
+        <input type="checkbox" name="compartilhada" value="1" {{ 'checked' if pe and pe.compartilhada }}>
+        <span><b>Padrão do sistema</b><small>Aparece para todas as academias, como os timers prontos. Só você edita.</small></span>
+      </label>
+      {% endif %}
       <div class="cr-pl-rodape">
         <span class="cr-nota">Total <b id="crPlTotal">0 min</b> · música:
           <select name="musica" class="cr-pl-musica" aria-label="Música desta playlist">

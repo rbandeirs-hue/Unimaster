@@ -108,12 +108,13 @@
         player.pause();
       }
     }
-    function proxima() {
+    function irPara(n) {
       if (!faixas.length) return;
-      i = (i + 1) % faixas.length;
+      i = ((n % faixas.length) + faixas.length) % faixas.length;
       carregarFaixa();
       sync();
     }
+    function proxima() { irPara(i + 1); }
     player.addEventListener('ended', function () { erros = 0; proxima(); });
     player.addEventListener('playing', function () { erros = 0; });
     player.addEventListener('error', function () {
@@ -155,12 +156,19 @@
         sync();
       },
       proxima: proxima,
+      // Faixa tocada há poucos segundos volta ao começo; senão, vai para a anterior.
+      anterior: function () {
+        if (player.currentTime > 4) { player.currentTime = 0; sync(); } else irPara(i - 1);
+      },
+      escolher: function (n) { n = parseInt(n, 10); if (n >= 1 && n <= faixas.length) irPara(n - 1); },
       volume: function (v) { vol = Math.max(0, Math.min(100, +v || 0)) / 100; cfg.volume = vol * 100; sync(); },
       tem: function () { return faixas.length > 0; },
       estado: function () {
         return {
           lista: cfg.lista || '', faixa: faixas.length ? faixas[i].titulo : '', n: faixas.length ? i + 1 : 0,
-          total: faixas.length, ligada: ligada, tocando: !player.paused, volume: Math.round(vol * 100)
+          total: faixas.length, ligada: ligada, tocando: !player.paused, volume: Math.round(vol * 100),
+          // Títulos na ordem em que tocam, para o celular escolher (curtos: o estado tem limite).
+          faixas: faixas.slice(0, 50).map(function (f) { return String(f.titulo || '').slice(0, 40); })
         };
       },
       parar: function () { querTocar = false; sync(); }
@@ -189,7 +197,8 @@
     falta: $('crFalta'), segs: $('crSegs'), frase: $('crFrase'),
     play: $('crPlay'), som: $('crSom'), dica: $('crDica'), controles: $('crControles'),
     modelo: $('crModelo'), professor: $('crProfessor'), academia: $('crAcademia'), logo: $('crLogo'),
-    fundo: $('crFundo'), musica: $('crMusica'), musicaTxt: $('crMusicaTxt'), btnMusica: $('crBtnMusica')
+    fundo: $('crFundo'), musica: $('crMusica'), musicaTxt: $('crMusicaTxt'), btnMusica: $('crBtnMusica'),
+    btnMusicaAnt: $('crBtnMusicaAnt'), btnMusicaProx: $('crBtnMusicaProx')
   };
 
   // ------------------------------------------------------------ estilo do timer
@@ -231,7 +240,10 @@
       el.fundo.style.backgroundImage = tema.fundo ? 'url("' + tema.fundo + '")' : '';
     }
     musica.configurar(tema.musica);
-    if (el.btnMusica) el.btnMusica.hidden = !musica.tem();
+    var temMusica = musica.tem();
+    if (el.btnMusica) el.btnMusica.hidden = !temMusica;
+    if (el.btnMusicaAnt) el.btnMusicaAnt.hidden = !temMusica;
+    if (el.btnMusicaProx) el.btnMusicaProx.hidden = !temMusica;
   }
   function desenharMusica() {
     if (!el.musica) return;
@@ -239,7 +251,7 @@
     el.musica.hidden = !m.total;
     if (!m.total) return;
     texto(el.musicaTxt, !m.ligada ? 'Música desligada'
-      : (m.tocando ? (m.lista ? m.lista + ' · ' : '') + 'faixa ' + m.n + '/' + m.total : 'Música em pausa'));
+      : (m.tocando ? (m.faixa || 'faixa') + ' · ' + m.n + '/' + m.total : 'Música em pausa'));
   }
 
   function fmt(seg) {
@@ -513,7 +525,9 @@
       if (!mudo) { destravarAudio(); SOM.contagem(); }
     },
     musica: function () { destravarAudio(); musica.alternar(); },
-    musica_proxima: function () { musica.proxima(); },
+    musica_proxima: function () { destravarAudio(); musica.proxima(); },
+    musica_anterior: function () { destravarAudio(); musica.anterior(); },
+    musica_faixa: function (d) { destravarAudio(); musica.escolher(d && d.n != null ? d.n : d); },
     estilo: function () { mudarEstilo(ESTILOS[(ESTILOS.indexOf(estilo) + 1) % ESTILOS.length]); },
     musica_lista: function (d) { if (d && d.musica) { tema.musica = d.musica; musica.configurar(d.musica); } },
     volume: function (d) { musica.volume(d && d.valor != null ? d.valor : d); },
@@ -600,6 +614,8 @@
     else if (k === 'ArrowLeft' || k === 'MediaTrackPrevious') nome = 'voltar';
     else if (k === 'ArrowUp') nome = 'mais30';
     else if (k === 'ArrowDown') nome = 'musica';
+    else if (k === 'n' || k === 'N') nome = 'musica_proxima';
+    else if (k === 'p' || k === 'P') nome = 'musica_anterior';
     else if (k === 'r' || k === 'R') nome = 'reiniciar';
     else if (k === 'm' || k === 'M') nome = 'som';
     else if (k === 'f' || k === 'F') nome = 'telacheia';

@@ -275,7 +275,7 @@
                background: #8f1d1d; color: #fff; font-size: clamp(.85rem, 2vh, 1.2rem); }
   .tv-status[hidden] { display: none; }
   @media (max-width: 760px) { .tv-parear { flex-direction: column; text-align: center; gap: 3vh; } .tv-qr svg { width: min(60vw, 30vh); } }
-  @media (max-width: 560px) { .cr-musica { display: none; } .cr-rotulo { letter-spacing: .2em; } }
+  @media (max-width: 560px) { .cr-musica, #crBtnMusicaAnt { display: none; } .cr-rotulo { letter-spacing: .2em; } }
 </style>
 </head>
 <body class="is-pausado{% if modo_tv %} modo-tv{% endif %}">
@@ -365,7 +365,9 @@
   <button class="cr-btn" type="button" data-acao="pular" title="Próxima etapa (→)" aria-label="Próxima etapa"><i class="bi bi-skip-end-fill"></i></button>
   <button class="cr-btn" type="button" data-acao="reiniciar" title="Recomeçar (R)" aria-label="Recomeçar"><i class="bi bi-arrow-counterclockwise"></i></button>
   <button class="cr-btn" type="button" data-acao="som" id="crSom" title="Som (M)" aria-label="Desligar som"><i class="bi bi-volume-up-fill"></i></button>
-  <button class="cr-btn" type="button" data-acao="musica" id="crBtnMusica" title="Música (↓)" aria-label="Música" hidden><i class="bi bi-music-note-beamed"></i></button>
+  <button class="cr-btn" type="button" data-acao="musica_anterior" id="crBtnMusicaAnt" title="Música anterior (P)" aria-label="Música anterior" hidden><i class="bi bi-skip-backward-fill"></i></button>
+  <button class="cr-btn" type="button" data-acao="musica" id="crBtnMusica" title="Música liga/desliga (↓)" aria-label="Música" hidden><i class="bi bi-music-note-beamed"></i></button>
+  <button class="cr-btn" type="button" data-acao="musica_proxima" id="crBtnMusicaProx" title="Próxima música (N)" aria-label="Próxima música" hidden><i class="bi bi-skip-forward-fill"></i></button>
   <button class="cr-btn" type="button" data-acao="estilo" title="Estilo do timer (V)" aria-label="Trocar estilo do timer"><i class="bi bi-circle-half"></i></button>
   <button class="cr-btn" type="button" data-acao="telacheia" title="Tela cheia (F)" aria-label="Tela cheia"><i class="bi bi-arrows-fullscreen"></i></button>
 </nav>

@@ -96,6 +96,7 @@
   .ct-musica__sub { font-size: .78rem; color: var(--sh-ink-soft, #6b7280); }
   .ct-musica .ct-b { min-height: 48px; width: 48px; font-size: 1.2rem; flex: 0 0 auto; }
   .ct-musica label { display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: var(--sh-ink-soft, #6b7280); }
+  .ct-musica label[hidden] { display: none; }
   .ct-musica input[type=range] { flex: 1; accent-color: var(--sh-red, #e4001b); }
   .ct-aviso { font-size: .85rem; color: #a4131f; min-height: 1.2em; margin: .5rem 0 0; }
 </style>
@@ -165,8 +166,11 @@
       <div class="ct-musica__faixa">
         <button type="button" class="ct-b" data-acao="musica" id="ctMusicaLiga" aria-label="Ligar ou desligar a música"><i class="bi bi-music-note-beamed"></i></button>
         <div><div class="ct-musica__nome" id="ctMusicaFaixa">—</div><div class="ct-musica__sub" id="ctMusicaSub">Toca quando o timer corre</div></div>
+        <button type="button" class="ct-b" data-acao="musica_anterior" aria-label="Música anterior"><i class="bi bi-skip-backward-fill"></i></button>
         <button type="button" class="ct-b" data-acao="musica_proxima" aria-label="Próxima música"><i class="bi bi-skip-forward-fill"></i></button>
       </div>
+      <label id="ctFaixaRot" hidden>Faixa
+        <select class="u-campo__controle" id="ctFaixa" aria-label="Escolher a música"></select></label>
       <label>Volume <input type="range" min="0" max="100" value="60" id="ctVolume" aria-label="Volume da música"></label>
       {% if listas|length > 1 %}
       <label>Lista
@@ -184,7 +188,7 @@
     <div class="ct-lista" style="margin-bottom:1rem">
       {% for m in playlists %}
       <div class="ct-modelo">
-        <div><div class="ct-modelo__nome">{{ m.config.nome }}</div><div class="ct-modelo__resumo">{{ m.resumo }}</div></div>
+        <div><div class="ct-modelo__nome">{{ m.config.nome }}</div><div class="ct-modelo__resumo">{% if m.de %}{{ m.de }} · {% endif %}{{ m.resumo }}</div></div>
         <button type="button" class="sh__btn sh__btn--forte js-ct-carregar" data-chave="m{{ m.id }}">Mandar</button>
       </div>
       {% endfor %}
@@ -325,7 +329,31 @@
   $('ctVolume').addEventListener('input', function () { mexendoVolume = Date.now(); });
   $('ctVolume').addEventListener('change', function (ev) { mexendoVolume = Date.now(); enviar({ acao: 'volume', valor: ev.target.value }); });
   if ($('ctLista')) $('ctLista').addEventListener('change', function (ev) { enviar({ acao: 'musica_lista', lista: ev.target.value }); });
+  var mexendoFaixa = 0, faixasMostradas = '';
+  $('ctFaixa').addEventListener('focus', function () { mexendoFaixa = Date.now(); });
+  $('ctFaixa').addEventListener('change', function (ev) {
+    mexendoFaixa = Date.now();
+    enviar({ acao: 'musica_faixa', n: ev.target.value });
+    ev.target.blur();
+  });
+  function mostrarFaixas(m) {
+    var lista = (m && m.faixas) || [], sel = $('ctFaixa');
+    $('ctFaixaRot').hidden = lista.length < 2;
+    var chave = JSON.stringify(lista);
+    if (chave !== faixasMostradas) {
+      faixasMostradas = chave;
+      sel.innerHTML = '';
+      lista.forEach(function (t, k) {
+        var o = document.createElement('option');
+        o.value = k + 1;
+        o.textContent = (k + 1) + '. ' + (t || 'Faixa ' + (k + 1));
+        sel.appendChild(o);
+      });
+    }
+    if (document.activeElement !== sel && Date.now() - mexendoFaixa > 3000 && m && m.n) sel.value = m.n;
+  }
   function mostrarMusica(m) {
+    mostrarFaixas(m);
     if (!m || !m.total) {
       $('ctMusicaFaixa').textContent = 'Sem músicas nesta lista';
       $('ctMusicaSub').textContent = '';
