@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#141414">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/marca/favicon.svg') }}">
 <title>{{ cfg.nome if cfg else 'TV' }} · Cronômetro</title>
 {% if modo_tv %}<link rel="manifest" href="{{ url_for('cronometro_tv.manifest') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/cronometro/tv-192.png') }}">{% endif %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
 <style>
   /* Visual do Unimaster: fundo preto, brilho na cor da fase atrás do tempo,
@@ -64,6 +65,8 @@
                color: var(--rotulo); line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                padding-left: .38em; }
   .cr-rotulo #crRound:not(:empty)::after { content: " · "; }
+  /* Manual da marca: números da TV em JetBrains Mono. */
+  .cr-tempo, .lt-pontos, .lt-relogio, .lt-osae b, .tv-codigo { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
   .cr-tempo { font-size: min(28vw, 40vh); font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums;
               letter-spacing: -.03em; }
   .cr-proximo { font-size: clamp(1rem, 3.4vh, 2.3rem); color: var(--suave); min-height: 1.3em; }
@@ -222,6 +225,11 @@
   .tv-codigo { font-size: clamp(3rem, 17vh, 11rem); font-weight: 800; letter-spacing: .12em; line-height: 1;
                font-variant-numeric: tabular-nums; margin: 1vh 0 3vh; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
   .tv-suave { font-size: clamp(.9rem, 2.4vh, 1.5rem) !important; }
+  /* Telas de sistema da TV (parear, escolher treino): a Unimaster assina. */
+  .tv-marca { display: flex; align-items: center; gap: 1.2vh; margin: 0 0 4vh; }
+  .tv-marca .um-simbolo { width: clamp(30px, 6vh, 64px); height: auto; }
+  .tv-marca .um-palavra { font-size: clamp(1.1rem, 3.4vh, 2.3rem); }
+  .tv-esperando .tv-marca { margin-bottom: 2.5vh; }
   .tv-qr { background: #fff; border-radius: 16px; padding: 1.5vh; flex: 0 0 auto; }
   .tv-qr svg { display: block; width: min(40vh, 34vw); height: auto; }
   .tv-som { margin-top: 5vh !important; font-size: clamp(.9rem, 2.4vh, 1.4rem) !important; }
@@ -365,10 +373,13 @@
 {% if modo_tv %}
 {# TV comandada pelo celular: o código para parear fica por cima até o
    celular mandar o treino. #}
+{% from 'components/_marca_unimaster.html' import simbolo as um_simbolo, palavra as um_palavra, estilos as um_estilos %}
+{{ um_estilos() }}
 <section class="tv-capa" id="tvCapa" aria-live="polite">
   <div class="tv-capa__caixa">
     <div class="tv-parear" id="tvParear">
       <div class="tv-parear__texto">
+        <div class="tv-marca">{{ um_simbolo(56, '#FFFFFF') }} {{ um_palavra('#FFFFFF') }}</div>
         <h1>Cronômetro na TV</h1>
         <p>No celular, abra <b id="tvEndereco">o Unimaster › Cronômetro de treino › Controlar a TV</b> e digite o código:</p>
         <div class="tv-codigo" id="tvCodigo">······</div>
@@ -377,6 +388,7 @@
       <div class="tv-qr" id="tvQr"></div>
     </div>
     <div class="tv-esperando" id="tvEsperando" hidden>
+      <div class="tv-marca">{{ um_simbolo(40, '#FFFFFF') }} {{ um_palavra('#FFFFFF') }}</div>
       <div class="tv-menu__topo">
         <h1 id="tvEsperandoTitulo">Escolha o treino</h1>
         <p class="tv-suave">Setas para escolher · <b>OK</b> para iniciar · ou mande pelo celular (TV <b id="tvCodigoPequeno"></b>)</p>
