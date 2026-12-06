@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Entrar - {{ marca_academia.titulo if marca_academia else 'Unimaster' }}</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23C8102E'/%3E%3Cpath d='M50 20 L60 40 L50 50 L40 40 Z' fill='white'/%3E%3Cpath d='M30 60 L50 50 L70 60 L50 80 Z' fill='white'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/marca/favicon.svg') }}">
 
     <!-- Fontes e Bootstrap -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
@@ -25,6 +25,14 @@
         .auth__marca-texto { text-transform: none; letter-spacing: .02em; font-size: 1.05rem; }
     </style>
     {% endif %}
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@800&display=swap" rel="stylesheet">
+    {% from 'components/_marca_unimaster.html' import simbolo as um_simbolo, palavra as um_palavra, estilos as um_estilos %}
+    {{ um_estilos() }}
+    <style>
+        .auth__marca-palavra { font-size: 1.15rem; }
+        .auth__powered { display: inline-flex; align-items: center; gap: .3rem; opacity: .8; }
+        @media (max-width: 575.98px) { .auth__marca .um-simbolo { width: 52px; height: 52px; } }
+    </style>
 </head>
 
 <body class="auth">
@@ -36,16 +44,17 @@
             <div class="auth__marca">
                 {% if marca_academia and marca_academia.logo_url %}
                 <img class="auth__marca-logo" src="{{ marca_academia.logo_url }}" alt="">
+                <span class="auth__marca-texto">{{ marca_academia.titulo }}</span>
                 {% else %}
-                <span class="auth__marca-icone"><i class="bi bi-shield-fill-check"></i></span>
+                {{ um_simbolo(44, '#FFFFFF') }}
+                {{ um_palavra('#FFFFFF', 'auth__marca-palavra') }}
                 {% endif %}
-                <span class="auth__marca-texto">{{ marca_academia.titulo if marca_academia else 'Unimaster' }}</span>
             </div>
 
             {# Miolo: frase e lista andam juntas. Abaixo de 900px este bloco
                vira `display: contents` e os dois viram itens da faixa. #}
             <div class="auth__lado-meio">
-                <p class="auth__pitch">{{ (marca_academia.texto or 'Área do aluno, da família e da equipe.') if marca_academia else 'Uma academia, todas as modalidades.' }}</p>
+                <p class="auth__pitch">{{ (marca_academia.texto or 'Área do aluno, da família e da equipe.') if marca_academia else 'Disciplina que organiza.' }}</p>
                 <ul class="auth__lista">
                     <li><i class="bi bi-people-fill" aria-hidden="true"></i> Matrículas e turmas</li>
                     <li><i class="bi bi-calendar2-check-fill" aria-hidden="true"></i> Presenças e graduações</li>
@@ -53,7 +62,8 @@
                 </ul>
             </div>
 
-            <span class="auth__lado-rodape">&copy; {{ current_year }} {{ marca_academia.titulo if marca_academia else 'Unimaster' }}</span>
+            <span class="auth__lado-rodape">&copy; {{ current_year }} {{ marca_academia.titulo if marca_academia else 'Unimaster' }}
+                {%- if marca_academia %} · <span class="auth__powered">{{ um_simbolo(14, '#FFFFFF') }} Powered by Unimaster</span>{% endif %}</span>
         </aside>
 
         {# Coluna clara: o formulário. #}

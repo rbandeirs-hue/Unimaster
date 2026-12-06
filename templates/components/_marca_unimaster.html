@@ -1,0 +1,20 @@
+{#- Marca Unimaster (manual da marca v1.0, conceito 1: o "U" com a faixa).
+    O vermelho do símbolo é fixo (#E4001B) — não acompanha a cor da academia
+    nem a da modalidade, que vivem em --sh-red. -#}
+
+{% macro simbolo(tamanho=34, cor='#141414', classe='') -%}
+<svg class="um-simbolo {{ classe }}" viewBox="0 0 64 64" width="{{ tamanho }}" height="{{ tamanho }}" aria-hidden="true" focusable="false"><path d="M14 8v26a18 18 0 0 0 36 0V8" fill="none" stroke="{{ cor }}" stroke-width="10"/><rect x="6" y="26" width="52" height="9" fill="#E4001B"/><path d="M28 35l-6 16 6-2 4-14z M36 35l6 16-6-2-4-14z" fill="#E4001B"/></svg>
+{%- endmacro %}
+
+{% macro palavra(cor='#141414', classe='') -%}
+<span class="um-palavra {{ classe }}" style="color: {{ cor }}">UNI<span class="um-palavra__master">MASTER</span></span>
+{%- endmacro %}
+
+{% macro estilos() -%}
+<style>
+  .um-simbolo { flex: none; display: block; }
+  .um-palavra { font-family: 'Poppins', 'Inter', system-ui, sans-serif; font-weight: 800;
+                letter-spacing: .14em; line-height: 1; white-space: nowrap; }
+  .um-palavra__master { color: #E4001B; }
+</style>
+{%- endmacro %}

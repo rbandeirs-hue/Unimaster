@@ -17,8 +17,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{{ marca_academia.titulo if marca_academia else 'Unimaster Judô' }}{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23C8102E'/%3E%3Cpath d='M50 20 L60 40 L50 50 L40 40 Z' fill='white'/%3E%3Cpath d='M30 60 L50 50 L70 60 L50 80 Z' fill='white'/%3E%3C/svg%3E">
+  <title>{% block title %}{{ marca_academia.titulo if marca_academia else 'Unimaster' }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/marca/favicon.svg') }}">
 
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -57,14 +57,22 @@
       .pub__titulo { font-size: 1.4rem; }
     }
   </style>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@800&display=swap" rel="stylesheet">
+  {% from 'components/_marca_unimaster.html' import simbolo as um_simbolo, palavra as um_palavra, estilos as um_estilos %}
+  {{ um_estilos() }}
 </head>
 
 <body class="pub">
   <header class="pub__topo">
     {% block marca %}
     <div class="pub__marca">
+      {% if marca_academia %}
       <span class="pub__marca-icone"><i class="bi bi-shield-fill-check"></i></span>
-      <span>{% if marca_academia %}{{ marca_academia.titulo }}{% else %}Unimaster <em>Judô</em>{% endif %}</span>
+      <span>{{ marca_academia.titulo }}</span>
+      {% else %}
+      {{ um_simbolo(30) }}
+      {{ um_palavra('#141414') }}
+      {% endif %}
     </div>
     {% endblock %}
   </header>
@@ -87,7 +95,7 @@
   </main>
 
   <footer class="pub__rodape">
-    © {{ current_year }} {{ marca_academia.titulo if marca_academia else 'Unimaster Judô' }}.
+    © {{ current_year }} {{ marca_academia.titulo if marca_academia else 'Unimaster' }}.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>

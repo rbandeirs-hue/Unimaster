@@ -25,9 +25,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Academia — {{ marca_academia.titulo if marca_academia else 'Unimaster' }} {{ marca_modalidade or '' }}{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23C8102E'/%3E%3Cpath d='M50 20 L60 40 L50 50 L40 40 Z' fill='white'/%3E%3Cpath d='M30 60 L50 50 L70 60 L50 80 Z' fill='white'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/marca/favicon.svg') }}">
 
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
 
@@ -52,6 +52,8 @@
   {% block extra_css %}{% endblock %}
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <style>body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }</style>
+  {% from 'components/_marca_unimaster.html' import simbolo as um_simbolo, palavra as um_palavra, estilos as um_estilos %}
+  {{ um_estilos() }}
 </head>
 
 {# `--sh-red` é o destaque de todo o shell: ícone da marca, item ativo da
@@ -78,13 +80,13 @@
       {% if marca_academia and marca_academia.logo_url %}
       <img class="sh__marca-logo" src="{{ marca_academia.logo_url }}" alt="">
       {% else %}
-      <span class="sh__marca-icone"><i class="bi bi-shield-fill-check"></i></span>
+      {{ um_simbolo(34, '#FFFFFF') }}
       {% endif %}
       {# A marca acompanha a modalidade em foco: trocar o recorte tem de ser
          visível antes de ler qualquer número. Academia de modalidade única
          mostra a dela; só quem tem várias e não escolheu fica sem o sufixo. #}
       <span class="sh__marca-texto{% if marca_academia %} sh__marca-texto--academia{% endif %}">
-        {{- marca_academia.titulo if marca_academia else 'Unimaster' }}
+        {%- if marca_academia %}{{ marca_academia.titulo }}{% else %}{{ um_palavra('#FFFFFF') }}{% endif %}
         {%- if marca_modalidade %} <em>{{ marca_modalidade }}</em>{% endif %}</span>
     </a>
 

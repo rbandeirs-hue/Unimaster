@@ -685,3 +685,10 @@ body.sh.layout-embed .sh__conteudo { padding: var(--u-space-3); }
   font-size: .85rem;
 }
 .sh__aviso-contexto i { color: var(--u-cor-primaria, #2563eb); }
+
+/* Marca Unimaster na lateral (quando a academia não tem domínio próprio):
+   o sufixo da modalidade desce para baixo da palavra, para o vermelho do
+   "MASTER" e o da modalidade não se emendarem. */
+.sh__marca-texto .um-palavra { font-size: 1.02rem; display: block; }
+.sh__marca-texto .um-palavra ~ em { display: block; margin-top: .35rem; font-size: .62rem;
+                                    font-weight: 600; letter-spacing: .22em; }
