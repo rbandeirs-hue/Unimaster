@@ -45,6 +45,8 @@ def limpar():
     c, cur = _conn()
     cur.execute("DELETE FROM eventos WHERE nivel = 'academia' AND nivel_id = %s", (ACADEMIA,))
     cur.execute("DELETE FROM academia_modalidades WHERE academia_id = %s", (ACADEMIA,))
+    cur.execute("DELETE FROM roles_usuario WHERE academia_id = %s", (ACADEMIA,))
+    cur.execute("DELETE FROM usuarios_academias WHERE academia_id = %s", (ACADEMIA,))
     cur.execute("DELETE FROM academias WHERE id = %s", (ACADEMIA,))
     cur.execute("DELETE FROM modalidade WHERE nome LIKE %s", (PREFIXO + "%",))
     c.commit(); cur.close(); c.close()
@@ -55,6 +57,15 @@ def montar():
     c, cur = _conn()
     cur.execute("INSERT INTO academias (id, nome) VALUES (%s, %s)",
                 (ACADEMIA, "ZZ Academia Calendario"))
+    # Papéis por academia (MM-14): sem ser gestor da academia de teste, a guarda
+    # de acesso troca a academia da sessão pela do usuário e o contexto de
+    # modalidade (cenário 14) é descartado. Some junto com a academia no limpar().
+    from tests.test_shell_smoke import USUARIO_POR_MODO
+    usuario = USUARIO_POR_MODO["academia"]
+    cur.execute("""INSERT INTO usuarios_academias (usuario_id, academia_id, gestor_principal)
+                   VALUES (%s, %s, 1)""", (usuario, ACADEMIA))
+    cur.execute("""INSERT INTO roles_usuario (usuario_id, role_id, academia_id)
+                   SELECT %s, id, %s FROM roles WHERE chave = 'gestor_academia'""", (usuario, ACADEMIA))
     for chave, nome, cor in (("judo", PREFIXO + "Judo", "#e4001b"),
                              ("jiu", PREFIXO + "Jiu", "#1d4ed8")):
         cur.execute("""INSERT INTO modalidade (nome, ativo, visibilidade, cor)

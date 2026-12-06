@@ -29,10 +29,25 @@ def checar(nome, condicao, detalhe=""):
         _falhas.append(nome)
 
 
+def _gestor_da(academia_id):
+    """Um gestor de verdade da academia. Papéis por academia (MM-14): o usuário
+    fixo do smoke só enxerga a academia dele, e o relatório de um aluno de
+    outra academia redirecionava."""
+    c = get_db_connection()
+    cur = c.cursor(dictionary=True)
+    cur.execute("""SELECT ru.usuario_id FROM roles_usuario ru JOIN roles r ON r.id = ru.role_id
+                   JOIN usuarios_academias ua ON ua.usuario_id = ru.usuario_id AND ua.academia_id = ru.academia_id
+                   WHERE r.chave = 'gestor_academia' AND ru.academia_id = %s
+                   ORDER BY ru.usuario_id LIMIT 1""", (academia_id,))
+    linha = cur.fetchone()
+    cur.close(); c.close()
+    return linha["usuario_id"] if linha else USUARIO_POR_MODO["academia"]
+
+
 def _cliente(academia_id):
     c = app.test_client()
     with c.session_transaction() as sess:
-        sess["_user_id"] = str(USUARIO_POR_MODO["academia"])
+        sess["_user_id"] = str(_gestor_da(academia_id))
         sess["_fresh"] = True
         sess["modo_painel"] = "academia"
         sess["academia_gerenciamento_id"] = academia_id

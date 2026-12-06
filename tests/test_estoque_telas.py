@@ -60,6 +60,7 @@ def limpar():
         cur.execute("DELETE FROM estoque_produto WHERE id_academia = %s", (aid,))
         cur.execute("DELETE FROM estoque_local WHERE id_academia = %s", (aid,))
         cur.execute("DELETE FROM usuarios_academias WHERE academia_id = %s", (aid,))
+        cur.execute("DELETE FROM roles_usuario WHERE academia_id = %s", (aid,))
         cur.execute("""DELETE ru FROM roles_usuario ru JOIN usuarios u
                        ON u.id = ru.usuario_id
                        WHERE u.email = 'zz.prof.estoque@teste.local'""")
@@ -97,6 +98,12 @@ def montar():
         for aid in (ACADEMIA, VIZINHA):
             cur.execute("INSERT IGNORE INTO usuarios_academias (usuario_id, academia_id) "
                         "VALUES (%s, %s)", (u, aid))
+    # Papéis por academia (MM-14): o gestor do smoke precisa ser gestor DESTAS
+    # academias, não só vinculado; senão a guarda leva a sessão para a dele.
+    for aid in (ACADEMIA, VIZINHA):
+        cur.execute("""INSERT INTO roles_usuario (usuario_id, role_id, academia_id)
+                       SELECT %s, id, %s FROM roles WHERE chave = 'gestor_academia'""",
+                    (USUARIO_POR_MODO["academia"], aid))
     c.commit(); cur.close(); c.close()
 
     ids["prod"] = est.criar_produto(nome="ZZ Item Tela", id_academia=ACADEMIA, custo=10)

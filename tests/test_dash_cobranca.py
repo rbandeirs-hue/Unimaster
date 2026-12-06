@@ -33,6 +33,16 @@ enviados = []
 QUANTOS = 12          # mais que os 10 da lista, de propósito
 
 
+def _confirmacao(html):
+    """Texto da confirmação do botão de cobrança. A tela trocou o confirm() do
+    navegador pela caixa do sistema, que lê `data-confirmar`."""
+    import html as _html
+    m = re.search(r'data-confirmar="([^"]+)"', html)
+    if not m:
+        return None
+    return _html.unescape(m.group(1))
+
+
 def checar(nome, condicao, detalhe=""):
     print(("  PASSOU  " if condicao else "  FALHOU  ") + nome
           + (f"  [{detalhe}]" if detalhe and not condicao else ""))
@@ -113,12 +123,12 @@ def main():
                m and int(m.group(1)) == QUANTOS, m.group(0) if m else "ausente")
         checar("3. e não os 10 da lista abaixo",
                m and int(m.group(1)) != 10, m.group(0) if m else "")
-        conf = re.search(r"confirm\('([^']+)", h)
+        conf = _confirmacao(h)
         checar("4. pede confirmação dizendo quantos vão receber",
-               conf and f"para {QUANTOS} alunos em atraso" in conf.group(1),
-               (conf.group(1)[:90] if conf else "sem confirm"))
+               conf and f"para {QUANTOS} alunos em atraso" in conf,
+               (conf[:90] if conf else "sem confirm"))
         checar("5. e explica de onde sai o texto da mensagem",
-               conf and "WhatsApp › Mensagens" in conf.group(1))
+               conf and "WhatsApp › Mensagens" in conf)
         checar("6. tem atalho para personalizar a mensagem",
                "Editar mensagem" in h and "whatsapp/mensagens" in h)
 
@@ -138,14 +148,14 @@ def main():
         print("\nCom a tela filtrada\n")
 
         hf = cli.get(url + "&modalidade_id=1", follow_redirects=True).get_data(as_text=True)
-        conf = re.search(r"confirm\('([^']+)", hf)
-        if conf and "ATENÇÃO" in conf.group(1):
+        conf = _confirmacao(hf)
+        if conf and "ATENÇÃO" in conf:
             checar("9. avisa que a cobrança é da academia inteira", True)
         else:
             # Sem modalidade cadastrada nesta academia de teste o filtro é
             # descartado pela rota; então o aviso não deve aparecer mesmo.
             checar("9. sem filtro válido, não inventa aviso",
-                   conf and "ATENÇÃO" not in conf.group(1))
+                   conf and "ATENÇÃO" not in conf)
     finally:
         wpp.enviar, wpp.disponivel, wpp.conectado = orig_env, orig_disp, orig_con
         limpar()

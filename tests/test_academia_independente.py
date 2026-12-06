@@ -47,8 +47,15 @@ with app.app_context():
     limpar()
     app.config["WTF_CSRF_ENABLED"] = False
     cli = app.test_client()
+    # Admin do sistema de verdade: fixar o usuário 3 quebrou quando ele deixou
+    # de ser admin (papéis por academia, MM-14).
+    _c, _cur = conn()
+    _cur.execute("""SELECT ru.usuario_id FROM roles_usuario ru JOIN roles r ON r.id = ru.role_id
+                    WHERE r.chave = 'admin' ORDER BY ru.usuario_id LIMIT 1""")
+    ADMIN_ID = _cur.fetchone()["usuario_id"]
+    _cur.close(); _c.close()
     with cli.session_transaction() as sess:
-        sess["_user_id"] = "3"; sess["_fresh"] = True   # admin do sistema
+        sess["_user_id"] = str(ADMIN_ID); sess["_fresh"] = True   # admin do sistema
         sess["modo_painel"] = "admin"
         sess["academia_gerenciamento_id"] = 2
 
@@ -154,8 +161,10 @@ with app.app_context():
         checar("7. ela enxerga o jiu-jitsu nas modalidades", "Jiu-Jitsu" in vis, str(vis))
         cur.execute("""SELECT COUNT(*) n FROM graduacao g WHERE g.modalidade_id=%s
                        AND COALESCE(g.ativo,1)=1""", (jiu,))
-        checar("8. e as 14 faixas de jiu-jitsu estão disponíveis",
-               cur.fetchone()["n"] == 14)
+        # A tabela ganhou os graus (Branca 1º–4º grau...); o que importa é a
+        # academia nova enxergar a graduação do jiu-jitsu, não o total exato.
+        n_faixas = cur.fetchone()["n"]
+        checar("8. e as faixas de jiu-jitsu estão disponíveis", n_faixas >= 14, f"{n_faixas} faixas")
         cur.close(); c.close()
 
     limpar()
