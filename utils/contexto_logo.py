@@ -48,7 +48,7 @@ def get_contexto_logo_e_nome(current_user, session):
     from config import get_db_connection
 
     if not current_user or not hasattr(current_user, 'is_authenticated') or not current_user.is_authenticated:
-        return None, "Judo Academy", None
+        return None, "Unimaster", None
 
     modo = session.get("modo_painel") if session else None
     if not modo or modo not in ("admin", "federacao", "associacao", "academia", "professor", "aluno", "responsavel", "visitante"):
@@ -142,7 +142,7 @@ def get_contexto_logo_e_nome(current_user, session):
         cur.close()
         conn.close()
 
-    return None, "Judo Academy", None
+    return None, "Unimaster", None
 
 
 def _academia_contexto_id(cur, current_user, session):

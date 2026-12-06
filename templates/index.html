@@ -3,11 +3,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Login - Judo Academy</title>
+    <title>Login - Unimaster</title>
 
     <!-- Fonte e Bootstrap -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/base/marca.css') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
 
     <!-- CSS de Login -->
@@ -29,7 +30,7 @@
                 <!-- Cabeçalho -->
                 <div class="card-header">
                     <i class="bi bi-person-circle logo-icon"></i>
-                    <h3>Bem-vindo(a) à Judo Academy</h3>
+                    <h3>Bem-vindo(a) à Unimaster</h3>
                     <p class="text-muted mb-0">Faça login para acessar o painel de gerenciamento.</p>
                 </div>
 
@@ -72,7 +73,7 @@
                 </div>
 
                 <div class="text-center mt-4">
-                    <small class="text-muted">&copy; {{ now().year if now else '2025' }} Judo Academy. Todos os direitos reservados.</small>
+                    <small class="text-muted">&copy; {{ now().year if now else '2025' }} Unimaster. Todos os direitos reservados.</small>
                 </div>
             </div>
         </div>

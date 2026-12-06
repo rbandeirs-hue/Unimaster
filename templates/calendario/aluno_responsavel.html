@@ -88,7 +88,7 @@
                             {% if eventos_dia %}
                             <div class="eventos-lista">
                                 {% for evento in eventos_dia[:3] %}
-                                <div class="evento-item" style="border-left-color: {{ evento.cor or '#0d6efd' }};">
+                                <div class="evento-item" style="border-left-color: {{ evento.cor or '#E4001B' }};">
                                     {% if evento.hora_inicio %}<span class="evento-horario">{{ evento.hora_inicio.strftime('%H:%M') if evento.hora_inicio.__class__.__name__ == 'time' else evento.hora_inicio }}{% if evento.hora_fim %}–{{ evento.hora_fim.strftime('%H:%M') if evento.hora_fim.__class__.__name__ == 'time' else evento.hora_fim }}{% endif %} </span>{% endif %}
                                     <span class="evento-titulo">{{ evento.titulo }}{% if evento.tipo == 'feriado' %}<i class="bi bi-star-fill text-warning"></i>{% elif evento.tipo == 'aula' %}<i class="bi bi-book"></i>{% endif %}</span>
                                 </div>

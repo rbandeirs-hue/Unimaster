@@ -20,7 +20,7 @@
     {% elif 'amarela' in (aluno.faixa or '')|lower or 'amarelo' in (aluno.faixa or '')|lower %}{% set _ug1='#b8860b' %}{% set _ug2='#f9a825' %}
     {% elif 'cinza' in (aluno.faixa or '')|lower %}{% set _ug1='#455a64' %}{% set _ug2='#78909c' %}
     {% elif 'vermelha' in (aluno.faixa or '')|lower or 'vermelho' in (aluno.faixa or '')|lower %}{% set _ug1='#7f0000' %}{% set _ug2='#c62828' %}
-    {% else %}{% set _ug1='#1a2e5a' %}{% set _ug2='#0d6efd' %}{% endif %}
+    {% else %}{% set _ug1='#141414' %}{% set _ug2='#3a3a3a' %}{% endif %}
     <div class="modal fade ua-modal" id="modalAcoes{{ aluno.id }}" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
         <div class="modal-content shadow-lg">
@@ -408,7 +408,7 @@
           {% elif 'vermelha' in _faixa or 'vermelho' in _faixa %}
             {% set _g1='#7f0000' %} {% set _g2='#c62828' %} {% set _tc='#fff' %}
           {% else %}
-            {% set _g1='#1a2e5a' %} {% set _g2='#0d6efd' %} {% set _tc='#fff' %}
+            {% set _g1='#141414' %} {% set _g2='#3a3a3a' %} {% set _tc='#fff' %}
           {% endif %}
           <div class="modal-header">
             <div class="ma-hero w-100" style="background: linear-gradient(135deg, {{ _g1 }} 0%, {{ _g2 }} 100%); color: {{ _tc }}">

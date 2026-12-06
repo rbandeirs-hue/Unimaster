@@ -414,12 +414,12 @@
   border-color: #5a5a5a !important;
 }
 .dark-mode .sh__btn--forte {
-  background-color: var(--dark-mode-text) !important;
-  border-color: var(--dark-mode-text) !important;
-  color: #1a1a1a !important;
+  background-color: var(--sh-red) !important;
+  border-color: var(--sh-red) !important;
+  color: #fff !important;
 }
 .dark-mode .sh__btn--forte:hover {
-  background-color: #fff !important;
-  border-color: #fff !important;
-  color: #1a1a1a !important;
+  background-color: color-mix(in srgb, var(--sh-red) 85%, #000) !important;
+  border-color: color-mix(in srgb, var(--sh-red) 85%, #000) !important;
+  color: #fff !important;
 }

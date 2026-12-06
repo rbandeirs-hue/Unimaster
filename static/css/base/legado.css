@@ -12,7 +12,8 @@
    públicas ficam como estão.
 
    Regras:
-   - Ação principal (`btn-primary`) fica preta, como `sh__btn--forte`.
+   - Ação principal (`btn-primary`) fica no vermelho da marca, como
+     `sh__btn--forte` (manual v1.0); `btn-dark` continua preto.
    - Verde, vermelho e amarelo continuam: comunicam estado (confirmar,
      excluir, atenção). Só a forma muda.
    - Azul "decorativo" (text-primary, bg-primary, border-primary, gradiente)
@@ -37,7 +38,20 @@ body.sh .sh__conteudo .btn-sm { --bs-btn-padding-x: .65rem; --bs-btn-padding-y: 
 body.sh .sh__conteudo .btn-lg { --bs-btn-padding-x: 1.25rem; --bs-btn-padding-y: .75rem; --bs-btn-font-size: 1rem; }
 body.sh .sh__conteudo .btn > .bi + span, body.sh .sh__conteudo .btn .me-1, body.sh .sh__conteudo .btn .me-2 { margin-right: 0 !important; }
 
-body.sh .sh__conteudo .btn-primary,
+body.sh .sh__conteudo .btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--sh-red);
+  --bs-btn-border-color: var(--sh-red);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: color-mix(in srgb, var(--sh-red) 85%, #000);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--sh-red) 85%, #000);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: color-mix(in srgb, var(--sh-red) 72%, #000);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--sh-red) 72%, #000);
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: var(--u-text-muted);
+  --bs-btn-disabled-border-color: var(--u-text-muted);
+}
 body.sh .sh__conteudo .btn-dark {
   --bs-btn-color: var(--u-surface);
   --bs-btn-bg: var(--u-text);
@@ -52,7 +66,6 @@ body.sh .sh__conteudo .btn-dark {
   --bs-btn-disabled-bg: var(--u-text-muted);
   --bs-btn-disabled-border-color: var(--u-text-muted);
 }
-.dark-mode body.sh .sh__conteudo .btn-primary,
 .dark-mode body.sh .sh__conteudo .btn-dark { --bs-btn-hover-bg: #fff; --bs-btn-hover-border-color: #fff; --bs-btn-active-bg: #fff; }
 
 /* Secundárias: o botão neutro do shell. */

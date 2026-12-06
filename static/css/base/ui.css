@@ -223,7 +223,7 @@
   color: var(--u-text-muted);
   border: 1px solid var(--u-border-soft);
 }
-.u-pill--primary { background: rgba(13, 110, 253, .10); color: #0a58ca; border-color: rgba(13, 110, 253, .20); }
+.u-pill--primary { background: rgba(228, 0, 27, .08); color: #A30014; border-color: rgba(228, 0, 27, .20); }
 .u-pill--success { background: rgba(25, 135, 84, .10);  color: #146c43; border-color: rgba(25, 135, 84, .20); }
 .u-pill--danger  { background: rgba(220, 53, 69, .10);  color: #b02a37; border-color: rgba(220, 53, 69, .20); }
 .u-pill--warning { background: rgba(255, 193, 7, .16);  color: #997404; border-color: rgba(255, 193, 7, .30); }

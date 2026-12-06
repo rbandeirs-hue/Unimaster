@@ -6,31 +6,30 @@
    Este arquivo APENAS declara variáveis: incluí-lo não muda nenhum pixel.
    Quem consome são os componentes (ui.css) e, aos poucos, os CSS de área.
 
-   Os valores partem do que o sistema já usava, para a padronização não virar
-   repintura: a primária é o azul do Bootstrap, o cinza de texto é o #6c757d
-   (que absorve o #6b7280 vindo do outro dialeto) e o verde é o #198754
-   (que absorve o #10b981).
+   Desde o manual da marca v1.0 (dez/2026) a primária é o vermelho Unimaster
+   e os neutros são os cinzas quentes do manual (fundo off-white, linha
+   #E6E4E0, texto #1C1C1C / #6B6862). Estados seguem os do Bootstrap.
    ======================================================================= */
 
 :root {
   /* ---- Cor por papel, não por matiz ---------------------------------- */
-  --u-primary:        #0d6efd;
-  --u-primary-hover:  #0b5ed7;
-  --u-primary-ring:   rgba(13, 110, 253, .25);
+  --u-primary:        #E4001B;
+  --u-primary-hover:  #C00017;
+  --u-primary-ring:   rgba(228, 0, 27, .25);
   --u-success:        #198754;
   --u-warning:        #ffc107;
   --u-danger:         #dc3545;
   --u-info:           #0dcaf0;
 
   /* ---- Superfície e texto -------------------------------------------- */
-  --u-bg:             #f8f9fa;
+  --u-bg:             #FAF9F7;
   --u-surface:        #ffffff;
-  --u-surface-alt:    #f1f3f5;
-  --u-border:         #dee2e6;
-  --u-border-soft:    #e9ecef;
-  --u-text:           #212529;
-  --u-text-muted:     #6c757d;
-  --u-text-faint:     #adb5bd;
+  --u-surface-alt:    #F4F2EE;
+  --u-border:         #E6E4E0;
+  --u-border-soft:    #EFEDE9;
+  --u-text:           #1C1C1C;
+  --u-text-muted:     #6B6862;
+  --u-text-faint:     #A9A6A1;
 
   /* ---- Acentos decorativos -------------------------------------------
      Usados para diferenciar itens de mesma natureza (cards de módulo,
@@ -67,7 +66,7 @@
   --u-space-7:        4rem;
 
   /* ---- Tipografia ----------------------------------------------------- */
-  --u-font:           'Poppins', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  --u-font:           'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --u-font-mono:      'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
   --u-fs-xs:          .72rem;
   --u-fs-sm:          .82rem;

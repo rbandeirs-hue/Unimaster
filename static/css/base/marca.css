@@ -1,0 +1,76 @@
+/* =======================================================================
+   Marca Unimaster (manual v1.0) aplicada ao Bootstrap
+   =======================================================================
+   O Bootstrap compila o azul #0d6efd em várias regras; aqui ele vira o
+   vermelho da marca em todas as páginas que carregam este arquivo — inclusive
+   as públicas e as antigas, fora do shell.
+
+   Dentro do shell, legado.css continua neutralizando o azul "decorativo"
+   (text-primary, bg-primary): o manual pede o vermelho raro, só na ação e no
+   destaque. A ação principal usa --sh-red quando existe, para seguir a cor
+   da academia (domínio próprio) e da modalidade em foco.
+   ======================================================================= */
+
+:root {
+  --um-red:        #E4001B;
+  --um-red-hover:  #C00017;
+  --um-red-active: #A30014;
+  --bs-primary: #E4001B;
+  --bs-primary-rgb: 228, 0, 27;
+  --bs-link-color: #C00017;
+  --bs-link-color-rgb: 192, 0, 23;
+  --bs-link-hover-color: #8F0011;
+  --bs-link-hover-color-rgb: 143, 0, 17;
+  --bs-focus-ring-color: rgba(228, 0, 27, .25);
+  --bs-primary-text-emphasis: #8F0011;
+  --bs-primary-bg-subtle: #FDE6E8;
+  --bs-primary-border-subtle: #F7B3BB;
+}
+
+.btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--sh-red, var(--um-red));
+  --bs-btn-border-color: var(--sh-red, var(--um-red));
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: color-mix(in srgb, var(--sh-red, var(--um-red)) 85%, #000);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--sh-red, var(--um-red)) 85%, #000);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: color-mix(in srgb, var(--sh-red, var(--um-red)) 72%, #000);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--sh-red, var(--um-red)) 72%, #000);
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: var(--sh-red, var(--um-red));
+  --bs-btn-disabled-border-color: var(--sh-red, var(--um-red));
+  --bs-btn-focus-shadow-rgb: 228, 0, 27;
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--um-red);
+  --bs-btn-border-color: var(--um-red);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--um-red);
+  --bs-btn-hover-border-color: var(--um-red);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--um-red-hover);
+  --bs-btn-active-border-color: var(--um-red-hover);
+  --bs-btn-focus-shadow-rgb: 228, 0, 27;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: rgba(228, 0, 27, .45);
+  box-shadow: 0 0 0 .2rem rgba(228, 0, 27, .14);
+}
+.form-check-input:checked { background-color: var(--um-red); border-color: var(--um-red); }
+.form-check-input:focus { border-color: rgba(228, 0, 27, .45); box-shadow: 0 0 0 .2rem rgba(228, 0, 27, .14); }
+.form-switch .form-check-input:focus:not(:checked) {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba%28228, 0, 27, 0.45%29'/%3e%3c/svg%3e");
+}
+.form-range::-webkit-slider-thumb { background-color: var(--um-red); }
+.form-range::-moz-range-thumb { background-color: var(--um-red); }
+
+.nav-pills { --bs-nav-pills-link-active-bg: var(--um-red); }
+.pagination { --bs-pagination-color: var(--bs-link-color); --bs-pagination-hover-color: var(--bs-link-hover-color);
+              --bs-pagination-active-bg: var(--um-red); --bs-pagination-active-border-color: var(--um-red);
+              --bs-pagination-focus-box-shadow: 0 0 0 .2rem rgba(228, 0, 27, .14); }
+.dropdown-menu { --bs-dropdown-link-active-bg: var(--um-red); }
+.list-group { --bs-list-group-active-bg: var(--um-red); --bs-list-group-active-border-color: var(--um-red); }
+.progress, .progress-stacked { --bs-progress-bar-bg: var(--um-red); }
+.spinner-border.text-primary, .spinner-grow.text-primary { color: var(--um-red) !important; }

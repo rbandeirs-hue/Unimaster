@@ -313,8 +313,11 @@ body.sh .sh__conteudo .container-xxl { max-width: none; padding-left: 0; padding
 /* Ação principal da tela: preta. Uma por tela — quem só navega usa o botão
    neutro. O vermelho fica reservado ao que comunica estado (turma lotada,
    mensalidade em atraso, item ativo da lateral), para não competir com ela. */
-.sh__btn--forte { background: var(--sh-ink); border-color: var(--sh-ink); color: #fff; }
-.sh__btn--forte:hover { background: #000; border-color: #000; color: #fff; }
+/* Ação principal: vermelho da marca (manual v1.0). Segue --sh-red, que é a
+   cor da academia (domínio próprio) e da modalidade em foco. */
+.sh__btn--forte { background: var(--sh-red); border-color: var(--sh-red); color: #fff; }
+.sh__btn--forte:hover { background: color-mix(in srgb, var(--sh-red) 85%, #000);
+                        border-color: color-mix(in srgb, var(--sh-red) 85%, #000); color: #fff; }
 .sh__btn:disabled, .sh__btn.is-inativo {
   background: #f4f2ee;
   border-color: var(--sh-line);
@@ -504,13 +507,18 @@ body.sh .sh__conteudo .container-xxl { max-width: none; padding-left: 0; padding
 
 /* Ação principal e confirmação de gravação: pretas, como o botão de ação das
    telas. Secundária: contornada. */
-.sh .modal .btn-primary,
+.sh .modal .btn-primary{
+  background: var(--sh-red);
+  border-color: var(--sh-red);
+  color: #fff;
+}
+.sh .modal .btn-primary:hover{ background: color-mix(in srgb, var(--sh-red) 85%, #000);
+                               border-color: color-mix(in srgb, var(--sh-red) 85%, #000); color: #fff; }
 .sh .modal .btn-success{
   background: var(--sh-ink);
   border-color: var(--sh-ink);
   color: #fff;
 }
-.sh .modal .btn-primary:hover,
 .sh .modal .btn-success:hover{ background: #000; border-color: #000; }
 .sh .modal .btn-outline-secondary, .sh .modal .u-btn {
   border-color: var(--sh-line);
