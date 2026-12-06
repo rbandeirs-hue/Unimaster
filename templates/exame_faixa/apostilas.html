@@ -3,11 +3,12 @@
    atrás da outra, cada uma começando em folha nova.
    Contexto: apostilas [{aluno, atual, conhecimento, tecnicas, ...}], marca, voltar. #}
 {% extends "base_app.html" %}
+{% from 'components/_marca_unimaster.html' import simbolo as um_simbolo %}
 {% block conteudo_classe %}exf-tela{% endblock %}
 {% from 'exame_faixa/_macros.html' import obi, promo with context %}
 {% set menu_ativo = 'exame_faixa' %}
 {% block title %}Apostilas para impressão{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ asset('css/exame_faixa.css') }}">
+{% block extra_css %}<link rel="stylesheet" href="{{ asset('css/exame_faixa.css') }}"><link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@600;700&display=swap" rel="stylesheet">
 <style media="print">
   @page { @top-left { content: "{{ (marca.nome or 'Unimaster')|replace('"', '')|replace('<', '')|replace('\\', '')|safe }}"; font: 7.5pt Inter, sans-serif; color: #666; }
           @top-right { content: "Apostila de estudo"; font: 7.5pt Inter, sans-serif; color: #666; } }
@@ -53,6 +54,7 @@
       {% elif ap.atual.acumulado %}<span>Material acumulado · {{ ap.atual.faixas_no_acumulado|length }} promoções</span>
       {% endif %}
       <span>Impresso em {{ hoje_txt }}</span>
+      <span class="exf-apostila-via">{{ um_simbolo(11) }} Emitido via Unimaster</span>
     </div>
   </header>
   <p class="exf-so-papel exf-apostila-leg">Aponte a câmera do celular para o QR code para ver o vídeo da técnica</p>

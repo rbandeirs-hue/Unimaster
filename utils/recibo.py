@@ -151,6 +151,29 @@ def _cpf(txt):
     return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}" if len(d) == 11 else (txt or "")
 
 
+def simbolo_unimaster(tamanho, cor="#141414"):
+    """Símbolo da marca (manual v1.0, conceito 1) como desenho do ReportLab,
+    para não depender de imagem nem de svglib. Coordenadas do SVG 64x64,
+    com o eixo y invertido (no PDF ele cresce para cima)."""
+    from reportlab.graphics.shapes import Drawing, Group, Path, Polygon, Rect
+    from reportlab.lib import colors
+    vermelho, fg = colors.HexColor("#E4001B"), colors.HexColor(cor)
+    k = 18 * 0.5523
+    u = Path(strokeColor=fg, strokeWidth=10, fillColor=None)
+    u.moveTo(14, 56); u.lineTo(14, 30)
+    u.curveTo(14, 30 - k, 32 - k, 12, 32, 12)
+    u.curveTo(32 + k, 12, 50, 30 - k, 50, 30)
+    u.lineTo(50, 56)
+    g = Group(u, Rect(6, 29, 52, 9, fillColor=vermelho, strokeColor=None),
+              Polygon([28, 29, 22, 13, 28, 15, 32, 29], fillColor=vermelho, strokeColor=None),
+              Polygon([36, 29, 42, 13, 36, 15, 32, 29], fillColor=vermelho, strokeColor=None))
+    esc = tamanho / 64.0
+    g.transform = (esc, 0, 0, esc, 0, 0)
+    dw = Drawing(tamanho, tamanho)
+    dw.add(g)
+    return dw
+
+
 def pdf(d, logo_arquivo=None):
     """Bytes do PDF (A4, metade superior: o recibo cabe numa folha cortável)."""
     from reportlab.lib import colors
@@ -166,7 +189,7 @@ def pdf(d, logo_arquivo=None):
     cinza = colors.HexColor("#57575a")
     base = ParagraphStyle("b", fontName="Helvetica", fontSize=10, leading=14)
     pequeno = ParagraphStyle("p", parent=base, fontSize=8.5, leading=11, textColor=cinza)
-    titulo = ParagraphStyle("t", parent=base, fontName="Helvetica-Bold", fontSize=18, leading=22)
+    titulo = ParagraphStyle("t", parent=base, fontName="Times-Bold", fontSize=18, leading=22)
     forte = ParagraphStyle("f", parent=base, fontName="Helvetica-Bold")
     corpo = ParagraphStyle("c", parent=base, fontSize=11, leading=17)
 
@@ -188,11 +211,12 @@ def pdf(d, logo_arquivo=None):
         except Exception:
             logo = None
     cab = Table([[logo or "", cab_txt,
-                  [Paragraph("RECIBO", titulo), Paragraph(f"Nº {d['numero']}", pequeno)]]],
+                  [Paragraph("RECIBO", titulo), Paragraph(f"<font name='Courier-Bold'>Nº {d['numero']}</font>", pequeno)]]],
                 colWidths=[24 * mm, None, 45 * mm])
     cab.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                              ("ALIGN", (2, 0), (2, 0), "RIGHT"),
-                             ("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.HexColor("#1c1c1c")),
+                             # A obi do manual: barra vermelha sob o cabeçalho.
+                             ("LINEBELOW", (0, 0), (-1, 0), 3, colors.HexColor("#E4001B")),
                              ("BOTTOMPADDING", (0, 0), (-1, 0), 8)]))
 
     al = d["aluno"]
@@ -217,7 +241,9 @@ def pdf(d, logo_arquivo=None):
                              ("TEXTCOLOR", (0, 0), (0, -1), cinza),
                              ("FONT", (1, 0), (1, -1), "Helvetica-Bold", 10),
                              ("LINEBELOW", (0, 0), (-1, -2), 0.3, colors.HexColor("#e3e3e0")),
-                             ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
+                             ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                             # Valor em fonte de números, como no manual.
+                             ("FONT", (1, 0), (1, 0), "Courier-Bold", 12)]))
 
     cidade = ac.get("cidade") or ""
     hoje = date.today()
@@ -230,6 +256,14 @@ def pdf(d, logo_arquivo=None):
                  Paragraph(f"{cidade + ', ' if cidade else ''}{hoje.day} de {MESES[hoje.month]} de {hoje.year}.", base),
                  assinatura, Spacer(1, 6 * mm),
                  Paragraph(f"Pagamento registrado em {data_txt}. Recibo emitido eletronicamente em "
-                           f"{datetime.now():%d/%m/%Y às %H:%M} pelo sistema; vale sem assinatura.", pequeno)]
+                           f"{datetime.now():%d/%m/%Y às %H:%M} pelo sistema; vale sem assinatura.", pequeno),
+                 Spacer(1, 4 * mm)]
+    # Co-branding (manual): a academia no topo, a Unimaster discreta no rodapé.
+    selo = Table([[simbolo_unimaster(10), Paragraph("Emitido via <b>Unimaster</b> · gestão de academias", pequeno)]],
+                 colWidths=[5 * mm, None], hAlign="LEFT")
+    selo.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                              ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                              ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+    elementos.append(selo)
     doc.build(elementos)
     return buf.getvalue()

@@ -1122,7 +1122,7 @@
    técnicas em linhas (nº · nome · ficha · QR), pares e katas em 2 colunas. */
 @media print {
   @page { size: A4 portrait; margin: 13mm 13mm 14mm;
-    @bottom-left { content: "Unimaster · Apostila do exame de faixa"; font: 7.5pt Inter, sans-serif; color: #666; }
+    @bottom-left { content: "Apostila do exame de faixa · emitido via Unimaster"; font: 7.5pt Inter, sans-serif; color: #666; }
     @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 7.5pt Inter, sans-serif; color: #666; } }
   body:has(.exf-apostila-cab) .sh__main { margin-left: 0 !important; }
   body:has(.exf-apostila-cab) .sh__conteudo { padding: 0 !important; max-width: none !important; }
@@ -1136,7 +1136,13 @@
 
   /* capa */
   .exf-apostila-cab { display: flex !important; justify-content: space-between; align-items: flex-end; gap: 10mm;
-    padding-bottom: 3mm; margin-bottom: 5mm; border-bottom: 2pt solid #000; color: #000; }
+    padding-bottom: 3mm; margin-bottom: 5mm; border-bottom: 3pt solid #E4001B; color: #000;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Manual da marca: títulos de impressos em Roboto Slab; a obi vermelha sob o
+     cabeçalho; a Unimaster discreta, só como "emitido via". */
+  .exf-apostila-cab h1, body:has(.exf-apostila-cab) .exf-bloco__topo h2 { font-family: 'Roboto Slab', Georgia, serif; }
+  .exf-apostila-via { display: inline-flex !important; align-items: center; gap: 1.2mm; font-size: 7pt; color: #666; }
+  .exf-apostila-via svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .exf-apostila-cab .exf-rotulo { font-size: 7.5pt; letter-spacing: .12em; color: #444; }
   .exf-apostila-cab h1 { margin: 1.5mm 0 1mm; font-size: 17pt; font-weight: 700; }
   .exf-apostila-cab h1 .exf-obi { width: 12mm; height: 3.6mm; }

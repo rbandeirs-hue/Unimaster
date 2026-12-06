@@ -1,6 +1,6 @@
 {# Aviso de vencimento da assinatura do sistema — topo das telas do gestor. #}
 {% set _f = saas_aviso %}
-<div class="sh__aviso-contexto ss-aviso {{ 'ss-aviso--atraso' if _f.atrasada }}" role="status">
+<div class="sh__aviso-contexto ss-aviso d-print-none {{ 'ss-aviso--atraso' if _f.atrasada }}" role="status">
   <i class="bi {{ 'bi-exclamation-triangle' if _f.atrasada else 'bi-calendar-check' }}"></i>
   <span class="flex-grow-1">
     {% if _f.atrasada %}

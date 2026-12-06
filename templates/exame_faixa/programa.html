@@ -1,9 +1,10 @@
 {% extends "base_app.html" %}
+{% from 'components/_marca_unimaster.html' import simbolo as um_simbolo %}
 {% block conteudo_classe %}exf-tela{% endblock %}
 {% from 'exame_faixa/_macros.html' import obi, promo with context %}
 {% set menu_ativo = 'exame_faixa' %}
 {% block title %}Exame de faixa — programa{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ asset('css/exame_faixa.css') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ asset('css/exame_faixa.css') }}"><link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@600;700&display=swap" rel="stylesheet">{% endblock %}
 
 {% block pagina_titulo %}Exame de faixa{% endblock %}
 {% block pagina_subtitulo %}Material de estudo de cada promoção — teoria, técnicas, katas, vídeos e documentos.{% endblock %}
@@ -42,6 +43,7 @@
   <div class="exf-apostila-cab__meta">
     <span>Aluno: ________________________________</span>
     <span>Impresso em {{ hoje_txt }}</span>
+    <span class="exf-apostila-via">{{ um_simbolo(11) }} Emitido via Unimaster</span>
   </div>
 </header>
 <p class="exf-so-papel exf-apostila-leg">Aponte a câmera do celular para o QR code para ver o vídeo da técnica</p>
