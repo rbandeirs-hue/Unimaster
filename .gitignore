@@ -23,6 +23,8 @@ static/uploads/
 *.sql
 backup_*.sql
 dump_*.sql
+# ...exceto as migrations, que são o schema do sistema (sem dados)
+!migrations/*.sql
 
 # Configurações locais com credenciais
 .claude/settings.local.json
