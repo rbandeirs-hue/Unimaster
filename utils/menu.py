@@ -213,6 +213,8 @@ def _menu_admin(ctx):
             # Catálogo vivo dos componentes: quem for criar tela nova vê aqui
             # o que já existe, em vez de inventar o quarto botão.
             Item("design", "bi-palette", "Design System", _rota("cadastros.design_system")),
+            # Manual da marca Unimaster (v1.0): logo, cores, tipografia, voz.
+            Item("manual_marca", "bi-bookmark-star", "Manual da marca", _rota("cadastros.manual_marca")),
             Item("zempo", "bi-person-vcard", "Zempo", _rota("zempo.migracoes")),
             Item("configuracoes", "bi-gear", "Configurações", _rota("configuracoes.hub")),
         ]),

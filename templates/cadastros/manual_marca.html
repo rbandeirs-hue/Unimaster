@@ -1,0 +1,549 @@
+{% extends "base_app.html" %}
+{% from 'components/_marca_unimaster.html' import simbolo, palavra, conceito %}
+{% set menu_ativo = 'manual_marca' %}
+{% block title %}Manual da marca — Unimaster{% endblock %}
+{% block pagina_titulo %}Manual da marca{% endblock %}
+{% block pagina_subtitulo %}Unimaster {{ m.versao }} · logotipo, cores, tipografia, componentes e tom de voz.{% endblock %}
+
+{% block extra_css %}
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Roboto+Slab:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  .mm { --mm-red: #E4001B; --mm-ink: #1C1C1C; --mm-soft: #6B6862; --mm-line: #E6E4E0; --mm-preto: #141414; }
+  .mm-acoes { display: flex; justify-content: flex-end; margin-bottom: .8rem; }
+
+  /* Capa */
+  .mm-capa { position: relative; overflow: hidden; background: var(--mm-preto); color: #fff; border-radius: 16px;
+             padding: 2.2rem 2.4rem 2rem; margin-bottom: 1rem; }
+  .mm-capa::before { content: ""; position: absolute; inset: 0; opacity: .06; pointer-events: none;
+    background-image: repeating-linear-gradient(45deg, #fff 0 1px, transparent 1px 12px),
+                      repeating-linear-gradient(-45deg, #fff 0 1px, transparent 1px 12px); }
+  .mm-capa__topo { position: relative; display: flex; justify-content: space-between; font-size: .75rem;
+                   letter-spacing: .3em; color: #b9b7b4; text-transform: uppercase; }
+  .mm-capa__logo { position: relative; display: flex; align-items: center; gap: 1rem; margin: 3rem 0 1.6rem; }
+  .mm-capa__logo .um-palavra { font-size: clamp(2rem, 5vw, 3.6rem); }
+  .mm-capa__barra { position: relative; width: 160px; height: 8px; background: var(--mm-red); margin-bottom: 1.2rem; }
+  .mm-capa h2 { position: relative; font-family: 'Poppins', sans-serif; font-weight: 700; font-size: clamp(2rem, 4.5vw, 3.4rem);
+                line-height: 1.05; margin: 0; }
+
+  /* Navegação das seções */
+  .mm-nav { position: sticky; top: 0; z-index: 6; display: flex; gap: .2rem; overflow-x: auto; background: var(--sh-page-bg, #faf9f7);
+            border-bottom: 1px solid var(--mm-line); margin: 0 0 1.5rem; padding: .4rem 0; scrollbar-width: thin; }
+  .mm-nav a { flex: none; padding: .45rem .75rem; border-radius: 8px; font-size: .85rem; color: var(--mm-ink); text-decoration: none; white-space: nowrap; }
+  .mm-nav a span { font-family: 'JetBrains Mono', monospace; color: var(--mm-soft); margin-right: .35rem; font-size: .75rem; }
+  .mm-nav a:hover { background: #fff; }
+  .mm-nav a.is-ativo { background: var(--mm-preto); color: #fff; }
+  .mm-nav a.is-ativo span { color: var(--mm-red); }
+
+  /* Seções */
+  .mm-sec { scroll-margin-top: 4rem; padding: 1.8rem 0 2.2rem; border-bottom: 1px solid var(--mm-line); }
+  .mm-sec__num { font-family: 'JetBrains Mono', monospace; color: var(--mm-red); font-size: .8rem; letter-spacing: .2em; }
+  .mm-sec h2 { font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 1.9rem; margin: .2rem 0 .3rem; }
+  .mm-sec__sub { color: var(--mm-soft); margin: 0 0 1.4rem; max-width: 60ch; }
+  .mm h3 { font-size: .78rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mm-soft); margin: 1.6rem 0 .7rem; }
+
+  .mm-grade { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(var(--min, 220px), 1fr)); }
+  .mm-card { background: #fff; border: 1px solid var(--mm-line); border-radius: 12px; padding: 1rem 1.1rem; min-width: 0; }
+  .mm-card--escuro { background: var(--mm-preto); color: #fff; border-color: var(--mm-preto); }
+  .mm-card b.mm-red, .mm-red { color: var(--mm-red); }
+  .mm-card p { margin: .3rem 0 0; color: var(--mm-soft); font-size: .9rem; }
+  .mm-card--escuro p { color: #b9b7b4; }
+
+  .mm-slogans { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: .5rem; }
+  .mm-slogans li { counter-increment: s; display: flex; align-items: center; gap: .8rem; background: #fff; border: 1px solid var(--mm-line);
+                   border-radius: 12px; padding: .75rem 1rem; font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 1.1rem; }
+  .mm-slogans li::before { content: counter(s, decimal-leading-zero); font-family: 'JetBrains Mono', monospace; font-size: .75rem; color: var(--mm-soft); }
+  .mm-tag { display: inline-block; font-family: 'Inter', sans-serif; font-size: .68rem; font-weight: 600; letter-spacing: .08em;
+            text-transform: uppercase; background: var(--mm-red); color: #fff; border-radius: 999px; padding: .15rem .55rem; margin-left: auto; }
+  .mm-somos { display: flex; justify-content: space-between; align-items: center; }
+  .mm-somos small { color: var(--mm-soft); }
+
+  /* Logo */
+  .mm-palco { display: grid; place-items: center; min-height: 150px; border-radius: 12px; border: 1px solid var(--mm-line); background: #fff; padding: 1.2rem; }
+  .mm-palco--preto { background: var(--mm-preto); border-color: var(--mm-preto); }
+  .mm-palco--vermelho { background: var(--mm-red); border-color: var(--mm-red); }
+  .mm-palco--off { background: #FAF9F7; }
+  .mm-legenda { font-size: .8rem; color: var(--mm-soft); margin-top: .45rem; }
+  .mm-vert { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+  .mm-horiz { display: flex; align-items: center; gap: .7rem; }
+  .mm-app { width: 84px; height: 84px; border-radius: 20px; background: var(--mm-preto); display: grid; place-items: center; }
+  .mm-protecao { position: relative; display: inline-flex; padding: 28px; outline: 1px dashed var(--mm-red); }
+  .mm-proibido { position: relative; }
+  .mm-proibido::after { content: "✕"; position: absolute; top: .4rem; right: .6rem; color: var(--mm-red); font-weight: 700; }
+
+  /* Cores */
+  .mm-cor { border: 1px solid var(--mm-line); border-radius: 12px; overflow: hidden; background: #fff; }
+  .mm-cor__amostra { height: 92px; display: flex; align-items: flex-end; padding: .6rem .8rem; font-family: 'JetBrains Mono', monospace; font-size: .8rem; }
+  .mm-cor__info { padding: .7rem .8rem .8rem; font-size: .8rem; }
+  .mm-cor__info b { display: block; font-size: .92rem; }
+  .mm-cor__info code { font-family: 'JetBrains Mono', monospace; color: var(--mm-soft); font-size: .74rem; display: block; }
+  .mm-cor__uso { color: var(--mm-soft); margin: .3rem 0; }
+  .mm-aa { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .mm-aa span { font-family: 'JetBrains Mono', monospace; font-size: .7rem; border: 1px solid var(--mm-line); border-radius: 6px; padding: .1rem .35rem; }
+  .mm-aa .ok { color: #198754; } .mm-aa .nao { color: var(--mm-soft); text-decoration: line-through; }
+  .mm-proporcao { display: flex; height: 56px; border-radius: 12px; overflow: hidden; border: 1px solid var(--mm-line); font-size: .8rem; font-weight: 600; }
+  .mm-proporcao div { display: flex; align-items: center; padding: 0 .9rem; }
+  .mm-obi { display: inline-block; width: 64px; height: 12px; border-radius: 2px; border: 1px solid rgba(0,0,0,.15); }
+  .mm-faixa { display: flex; align-items: center; gap: .6rem; font-size: .88rem; }
+  .mm-aviso { font-size: .85rem; background: #fff8e1; border: 1px solid #ffe08a; border-radius: 10px; padding: .6rem .8rem; margin-top: .8rem; }
+
+  /* Tipografia */
+  .mm-fonte .mm-aa-grande { font-size: 3rem; line-height: 1; margin-bottom: .4rem; }
+  .mm-hier { background: #fff; border: 1px solid var(--mm-line); border-radius: 12px; }
+  .mm-hier > div { display: grid; grid-template-columns: 70px 170px 1fr; gap: 1rem; align-items: baseline; padding: .8rem 1rem; }
+  .mm-hier > div + div { border-top: 1px solid var(--mm-line); }
+  .mm-hier code { font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: var(--mm-soft); }
+  .mm-hier .nivel { font-family: 'JetBrains Mono', monospace; font-size: .75rem; color: var(--mm-red); }
+  .mm-hier .ex { min-width: 0; overflow-wrap: anywhere; line-height: 1.15; }
+
+  /* Elementos */
+  .mm-padrao { height: 150px; border-radius: 12px; }
+  .mm-padrao--tatame { background-color: #141414;
+    background-image: linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px);
+    background-size: 48px 24px, 48px 24px; }
+  .mm-padrao--trama { background-color: #FAF9F7; border: 1px solid var(--mm-line);
+    background-image: repeating-linear-gradient(45deg, rgba(0,0,0,.07) 0 1px, transparent 1px 8px),
+                      repeating-linear-gradient(-45deg, rgba(0,0,0,.07) 0 1px, transparent 1px 8px); }
+  .mm-padrao--obi { background: #fff; border: 1px solid var(--mm-line); display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 1rem; }
+  .mm-padrao--obi i { display: block; height: 12px; background: var(--mm-red); }
+  .mm-foto { width: 100%; height: 220px; object-fit: cover; border-radius: 12px; display: block; }
+  .mm-lista { margin: 0; padding-left: 1.1rem; font-size: .9rem; }
+  .mm-lista li { margin: .2rem 0; }
+
+  /* Componentes */
+  .mm-btn { display: inline-flex; align-items: center; gap: .4rem; border-radius: 8px; padding: .55rem 1rem; font-weight: 600; font-size: .9rem; border: 1px solid transparent; }
+  .mm-btn--pri { background: var(--mm-red); color: #fff; }
+  .mm-btn--sec { background: var(--mm-preto); color: #fff; }
+  .mm-btn--ghost { background: #fff; color: var(--mm-ink); border-color: var(--mm-line); }
+  .mm-btn--link { color: var(--mm-red); padding-inline: 0; }
+  .mm-status { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .2rem .6rem; font-size: .78rem; font-weight: 600; }
+  .mm-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .mm-status--pago { color: #198754; background: rgba(25,135,84,.1); }
+  .mm-status--atrasado { color: #DC3545; background: rgba(220,53,69,.1); }
+  .mm-status--aberto { color: #8a6500; background: rgba(255,193,7,.18); }
+  .mm-campo label { display: block; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mm-soft); margin-bottom: .3rem; }
+  .mm-campo div { border: 1px solid var(--mm-line); border-radius: 8px; padding: .55rem .75rem; background: #fff; }
+  .mm-plano { border: 1px solid var(--mm-line); border-radius: 12px; padding: .8rem 1rem; background: #fff; }
+  .mm-plano--sel { border-color: var(--mm-red); box-shadow: inset 0 0 0 1px var(--mm-red); }
+  .mm-tabela { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--mm-line); border-radius: 12px; overflow: hidden; font-size: .9rem; }
+  .mm-tabela th { text-align: left; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--mm-soft); padding: .6rem .9rem; border-bottom: 1px solid var(--mm-line); }
+  .mm-tabela td { padding: .6rem .9rem; border-bottom: 1px solid var(--mm-line); }
+  .mm-lateral { background: var(--mm-preto); border-radius: 12px; padding: 1rem 0; color: #b9b7b4; font-size: .88rem; }
+  .mm-lateral div { padding: .45rem 1.1rem; }
+  .mm-lateral .topo { display: flex; align-items: center; gap: .6rem; color: #fff; font-weight: 700; padding-bottom: .9rem; margin-bottom: .4rem; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .mm-lateral .ativo { color: #fff; border-left: 3px solid var(--mm-red); background: #1d1d1d; }
+  .mm-iniciais { width: 30px; height: 30px; border-radius: 7px; background: var(--mm-preto); color: #fff; display: grid; place-items: center; font-size: .72rem; font-weight: 700; border: 1px solid rgba(255,255,255,.2); }
+  .mm-tv { background: #000; color: #fff; border-radius: 12px; padding: 1.2rem; text-align: center; font-family: 'JetBrains Mono', monospace; }
+  .mm-tv__tempo { font-size: clamp(3rem, 9vw, 5.5rem); font-weight: 700; line-height: 1; margin: .4rem 0 .8rem; }
+  .mm-tv__lados { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; font-size: .8rem; }
+  .mm-tv__lados div { padding: .6rem; border-radius: 8px; }
+  .mm-tv__lados b { display: block; font-size: 2rem; }
+
+  /* Co-branding e aplicações */
+  .mm-mini { background: #fff; border: 1px solid var(--mm-line); border-radius: 12px; padding: 1rem; font-size: .85rem; height: 100%; }
+  .mm-mini__rot { font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--mm-soft); margin-bottom: .6rem; }
+  .mm-powered { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; color: var(--mm-soft); }
+  .mm-zap { background: #e5ddd5; border-radius: 10px; padding: .8rem; }
+  .mm-zap__balao { background: #fff; border-radius: 8px; padding: .6rem .7rem; max-width: 92%; box-shadow: 0 1px 1px rgba(0,0,0,.1); }
+  .mm-recibo { font-family: 'Inter', sans-serif; }
+  .mm-recibo .t { font-family: 'Roboto Slab', serif; font-weight: 700; letter-spacing: .15em; }
+  .mm-recibo .valor { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 1.4rem; }
+  .mm-cart { background: var(--mm-preto); color: #fff; border-radius: 12px; padding: 1rem; position: relative; overflow: hidden; }
+  .mm-cart::after { content: ""; position: absolute; left: 0; right: 0; bottom: 18px; height: 8px; background: var(--mm-red); }
+  .mm-post { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; }
+  .mm-post img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(.2) brightness(.55); }
+  .mm-post div { position: absolute; left: 1rem; bottom: 1rem; color: #fff; font-family: 'Poppins', sans-serif; font-weight: 800; font-size: 1.5rem; line-height: 1.05; }
+  .mm-post div::before { content: ""; display: block; width: 56px; height: 6px; background: var(--mm-red); margin-bottom: .6rem; }
+
+  /* Tom de voz */
+  .mm-voz { display: grid; grid-template-columns: 170px 1fr 1fr; gap: .6rem; align-items: stretch; }
+  .mm-voz + .mm-voz { margin-top: .6rem; }
+  .mm-voz > div { border-radius: 10px; padding: .7rem .9rem; font-size: .9rem; }
+  .mm-voz .rot { font-weight: 700; padding-left: 0; }
+  .mm-voz .certo { background: rgba(25,135,84,.08); border: 1px solid rgba(25,135,84,.25); }
+  .mm-voz .errado { background: rgba(220,53,69,.06); border: 1px solid rgba(220,53,69,.2); color: var(--mm-soft); text-decoration: line-through; text-decoration-color: rgba(220,53,69,.5); }
+  .mm-voz-cab { display: grid; grid-template-columns: 170px 1fr 1fr; gap: .6rem; font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-bottom: .4rem; }
+
+  @media (max-width: 720px) {
+    .mm-capa { padding: 1.5rem; }
+    .mm-capa__logo { margin: 2rem 0 1.2rem; gap: .7rem; }
+    .mm-capa__logo .um-simbolo { width: 52px; height: 52px; }
+    .mm-capa__logo .um-palavra { font-size: 1.55rem; }
+    .mm-hier > div { grid-template-columns: 1fr; gap: .2rem; }
+    .mm-voz, .mm-voz-cab { grid-template-columns: 1fr; }
+    .mm-voz-cab { display: none; }
+    .mm-voz .certo::before { content: "✓ "; color: #198754; font-weight: 700; }
+  }
+  @media print {
+    .sh__side, .sh__top, .mm-nav, .mm-acoes, .sh__overlay { display: none !important; }
+    .sh__main { margin: 0 !important; padding: 0 !important; }
+    .mm-sec { break-inside: avoid-page; }
+    .mm-capa, .mm-card--escuro, .mm-palco--preto, .mm-palco--vermelho, .mm-cor__amostra, .mm-tv, .mm-cart, .mm-lateral,
+    .mm-padrao, .mm-obi, .mm-btn, .mm-status, .mm-proporcao div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% macro cor_card(c) -%}
+<div class="mm-cor">
+  <div class="mm-cor__amostra" style="background: {{ c.hex }}; color: {{ c.texto }}{% if c.hex == '#FFFFFF' or c.hex == '#FAF9F7' %}; border-bottom: 1px solid #E6E4E0{% endif %}">{{ c.hex }}</div>
+  <div class="mm-cor__info">
+    <b>{{ c.nome }}</b>
+    <p class="mm-cor__uso">{{ c.uso }}</p>
+    <code>RGB {{ c.rgb|join(' ') }}</code>
+    <code>CMYK {{ c.cmyk|join(' ') }}</code>
+    <div class="mm-aa" style="margin-top:.4rem">
+      <span class="{{ 'ok' if c.c_branco >= 4.5 else 'nao' }}" title="Contraste com texto branco">Aa branco {{ '%.1f'|format(c.c_branco) }}</span>
+      <span class="{{ 'ok' if c.c_preto >= 4.5 else 'nao' }}" title="Contraste com texto preto">Aa preto {{ '%.1f'|format(c.c_preto) }}</span>
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+
+<div class="mm">
+  <div class="mm-acoes">
+    <button type="button" class="sh__btn sh__btn--forte" onclick="window.print()"><i class="bi bi-printer"></i> Baixar / imprimir PDF</button>
+  </div>
+
+  <div class="mm-capa">
+    <div class="mm-capa__topo"><span>Manual da marca</span><span>{{ m.versao }}</span></div>
+    <div class="mm-capa__logo">{{ simbolo(84, '#FFFFFF') }} {{ palavra('#FFFFFF') }}</div>
+    <div class="mm-capa__barra"></div>
+    <h2>{{ m.slogan }}</h2>
+  </div>
+
+  <nav class="mm-nav" id="mm-nav" aria-label="Seções do manual">
+    {% for id, titulo in m.secoes %}<a href="#{{ id }}"><span>{{ '%02d'|format(loop.index) }}</span>{{ titulo }}</a>{% endfor %}
+  </nav>
+
+  {# ------------------------------------------------------------ 01 #}
+  <section class="mm-sec" id="essencia">
+    <div class="mm-sec__num">01</div>
+    <h2>Essência da marca</h2>
+    <p class="mm-sec__sub">O que a Unimaster é, por que existe e como fala.</p>
+    <div class="mm-grade" style="--min: 240px">
+      {% for t, txt in m.essencia %}
+      <div class="mm-card{{ ' mm-card--escuro' if loop.first }}"><b class="mm-red">{{ t }}</b><p>{{ txt }}</p></div>
+      {% endfor %}
+    </div>
+
+    <h3>Valores</h3>
+    <div class="mm-grade" style="--min: 170px">
+      {% for t, txt in m.valores %}<div class="mm-card"><b>{{ t }}</b><p>{{ txt }}</p></div>{% endfor %}
+    </div>
+
+    <h3>Slogans sugeridos</h3>
+    <ol class="mm-slogans">
+      {% for s in m.slogans %}<li>{{ s }}{% if loop.first %}<span class="mm-tag">recomendado</span>{% endif %}</li>{% endfor %}
+    </ol>
+
+    <h3>Personalidade</h3>
+    <div class="mm-grade" style="--min: 200px">
+      {% for somos, nao in m.personalidade %}
+      <div class="mm-card mm-somos"><span><small>Somos</small><br><b>{{ somos }}</b></span><span style="text-align:right"><small>não</small><br><s class="u-muted">{{ nao }}</s></span></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ 02 #}
+  <section class="mm-sec" id="logotipo">
+    <div class="mm-sec__num">02</div>
+    <h2>Logotipo</h2>
+    <p class="mm-sec__sub">Três conceitos de símbolo estudados. O <b>conceito 1 — Obi</b> é o oficial, já em uso no sistema.</p>
+    <div class="mm-grade" style="--min: 230px">
+      {% for n, nome, desc, oficial in m.conceitos %}
+      <div class="mm-card"{% if oficial %} style="border-color: var(--mm-red); box-shadow: inset 0 0 0 1px var(--mm-red)"{% endif %}>
+        <div class="mm-palco" style="min-height:130px; border:0">{{ conceito(n, 76) }}</div>
+        <div style="display:flex; align-items:center; gap:.5rem"><b>Conceito {{ n }} · {{ nome }}</b>{% if oficial %}<span class="mm-tag">oficial</span>{% endif %}</div>
+        <p>{{ desc }}</p>
+      </div>
+      {% endfor %}
+    </div>
+
+    <h3>Versões (conceito 1)</h3>
+    <div class="mm-grade" style="--min: 200px">
+      <div><div class="mm-palco"><span class="mm-horiz">{{ simbolo(44) }} <span style="font-size:1.25rem">{{ palavra() }}</span></span></div><div class="mm-legenda">Horizontal</div></div>
+      <div><div class="mm-palco"><span class="mm-vert">{{ simbolo(54) }} <span style="font-size:1.1rem">{{ palavra() }}</span></span></div><div class="mm-legenda">Vertical</div></div>
+      <div><div class="mm-palco">{{ simbolo(70) }}</div><div class="mm-legenda">Símbolo</div></div>
+      <div><div class="mm-palco"><span class="mm-app">{{ simbolo(54, '#FFFFFF') }}</span></div><div class="mm-legenda">Ícone de app · favicon — <a href="{{ url_for('static', filename='img/marca/favicon.svg') }}" download>baixar SVG</a></div></div>
+    </div>
+
+    <h3>Fundos permitidos</h3>
+    <div class="mm-grade" style="--min: 200px">
+      <div><div class="mm-palco"><span class="mm-horiz">{{ simbolo(36) }} {{ palavra() }}</span></div><div class="mm-legenda">Branco</div></div>
+      <div><div class="mm-palco mm-palco--off"><span class="mm-horiz">{{ simbolo(36) }} {{ palavra() }}</span></div><div class="mm-legenda">Off-white #FAF9F7</div></div>
+      <div><div class="mm-palco mm-palco--preto"><span class="mm-horiz">{{ simbolo(36, '#FFFFFF') }} {{ palavra('#FFFFFF') }}</span></div><div class="mm-legenda">Preto #141414</div></div>
+      <div><div class="mm-palco mm-palco--vermelho"><span class="mm-horiz">{{ simbolo(36, '#FFFFFF', destaque='#141414') }}
+        <span class="um-palavra" style="color:#fff">UNI<span style="color:#141414">MASTER</span></span></span></div><div class="mm-legenda">Vermelho — a faixa vira preta</div></div>
+    </div>
+
+    <h3>Área de proteção e tamanho mínimo</h3>
+    <div class="mm-grade" style="--min: 280px">
+      <div class="mm-palco"><span class="mm-protecao"><span class="mm-horiz">{{ simbolo(40) }} {{ palavra() }}</span></span></div>
+      <div class="mm-card"><p style="margin:0">Margem livre = altura da letra “U” (x) em todos os lados. Mínimo: <b>24 px</b> de altura na tela, <b>8 mm</b> no impresso. Símbolo sozinho: <b>16 px</b>.</p></div>
+    </div>
+
+    <h3>Usos proibidos</h3>
+    <div class="mm-grade" style="--min: 160px">
+      <div><div class="mm-palco mm-proibido">{{ simbolo(56, estilo='transform: scaleX(1.6)') }}</div><div class="mm-legenda">Distorcer</div></div>
+      <div><div class="mm-palco mm-proibido">{{ simbolo(56, estilo='transform: rotate(-25deg)') }}</div><div class="mm-legenda">Girar</div></div>
+      <div><div class="mm-palco mm-proibido">{{ simbolo(56, '#1D4ED8', destaque='#FACC15') }}</div><div class="mm-legenda">Trocar cores</div></div>
+      <div><div class="mm-palco mm-proibido">{{ simbolo(56, estilo='filter: drop-shadow(4px 6px 3px rgba(0,0,0,.5))') }}</div><div class="mm-legenda">Sombra/efeito</div></div>
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ 03 #}
+  <section class="mm-sec" id="cores">
+    <div class="mm-sec__num">03</div>
+    <h2>Cores</h2>
+    <p class="mm-sec__sub">Do judogi e do tatame: preto, branco e vermelho. O vermelho é raro — por isso chama atenção.</p>
+    <div class="mm-proporcao">
+      <div style="flex:60; background:#FAF9F7">60% neutros claros</div>
+      <div style="flex:30; background:#141414; color:#fff">30% preto</div>
+      <div style="flex:10; background:#E4001B; color:#fff">10%</div>
+    </div>
+
+    <h3>Base</h3>
+    <div class="mm-grade" style="--min: 180px">{% for c in m.cores_base %}{{ cor_card(c) }}{% endfor %}</div>
+
+    <h3>Estados</h3>
+    <div class="mm-grade" style="--min: 180px">{% for c in m.cores_estado %}{{ cor_card(c) }}{% endfor %}</div>
+    <p class="mm-aviso">Alerta e Informação não passam AA com texto branco: use texto preto sobre eles ou só como fundo suave (10%) com texto escuro.</p>
+
+    <h3>Modalidades</h3>
+    <div class="mm-grade" style="--min: 180px">{% for c in m.cores_modalidade %}{{ cor_card(c) }}{% endfor %}</div>
+
+    <h3>Faixas (obi)</h3>
+    <div class="mm-grade" style="--min: 170px">
+      {% for nome, cores in m.faixas %}
+      <div class="mm-faixa"><span class="mm-obi" style="background: {{ cores[0] if cores|length == 1 else 'linear-gradient(90deg, ' ~ cores[0] ~ ' 50%, ' ~ cores[1] ~ ' 50%)' }}"></span>{{ nome }}</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ 04 #}
+  <section class="mm-sec" id="tipografia">
+    <div class="mm-sec__num">04</div>
+    <h2>Tipografia</h2>
+    <p class="mm-sec__sub">Inter na interface, Poppins no marketing, JetBrains Mono nos números, Roboto Slab nos impressos.</p>
+    <div class="mm-grade" style="--min: 200px">
+      {% for nome, papel, familia in m.fontes %}
+      <div class="mm-card mm-fonte"><div class="mm-aa-grande" style="font-family: {{ familia }}; font-weight: 700">Aa</div><b style="font-family: {{ familia }}">{{ nome }}</b><p>{{ papel }}</p></div>
+      {% endfor %}
+    </div>
+
+    <h3>Hierarquia</h3>
+    <div class="mm-hier">
+      {% for nivel, spec, fam, px, peso, ex in m.hierarquia %}
+      <div><span class="nivel">{{ nivel }}</span><code>{{ spec }}</code>
+        <span class="ex" style="font-family: '{{ fam }}', sans-serif; font-size: min({{ px }}px, {{ (px / 4)|round(1) }}vw + 12px); font-weight: {{ peso }}">{{ ex }}</span></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ 05 #}
+  <section class="mm-sec" id="elementos">
+    <div class="mm-sec__num">05</div>
+    <h2>Elementos gráficos</h2>
+    <p class="mm-sec__sub">Tatame, trama do judogi e a faixa: elementos que só uma academia de verdade reconhece.</p>
+    <div class="mm-grade" style="--min: 220px">
+      <div><div class="mm-padrao mm-padrao--tatame"></div><div class="mm-legenda">Padrão Tatame</div></div>
+      <div><div class="mm-padrao mm-padrao--trama"></div><div class="mm-legenda">Trama do judogi</div></div>
+      <div><div class="mm-padrao mm-padrao--obi"><i style="width:40%"></i><i style="width:100%; height:8px"></i><i style="width:65%; height:16px"></i></div><div class="mm-legenda">Obi como divisor</div></div>
+    </div>
+    <p class="mm-legenda" style="font-size:.9rem">A obi aparece como barra horizontal de 8–16 px, divisor de seção, marcador de graduação ou faixa de destaque em posts. Nunca curva, nunca com degradê.</p>
+
+    <h3>Fotografia</h3>
+    <div class="mm-grade" style="--min: 260px">
+      <img class="mm-foto" src="{{ url_for('static', filename='img/marca/foto-acao.jpg') }}" alt="Treino real de judô com luz natural" loading="lazy">
+      <img class="mm-foto" src="{{ url_for('static', filename='img/marca/foto-faixa.jpg') }}" alt="Faixa preta amarrada no judogi" loading="lazy">
+    </div>
+    <div class="mm-grade" style="--min: 260px; margin-top:.8rem">
+      <div class="mm-card"><b style="color:#198754">✓ Fazer</b><ul class="mm-lista" style="margin-top:.4rem">{% for t in m.foto_fazer %}<li>{{ t }}</li>{% endfor %}</ul></div>
+      <div class="mm-card"><b class="mm-red">✕ Evitar</b><ul class="mm-lista" style="margin-top:.4rem">{% for t in m.foto_evitar %}<li>{{ t }}</li>{% endfor %}</ul></div>
+    </div>
+
+    <h3>Ícones</h3>
+    <div class="mm-card" style="display:flex; flex-wrap:wrap; align-items:center; gap:1.2rem">
+      <span style="display:flex; gap:1rem; font-size:1.5rem">
+        <i class="bi bi-people"></i><i class="bi bi-calendar2-check"></i><i class="bi bi-cash-coin"></i><i class="bi bi-award"></i><i class="bi bi-stopwatch mm-red"></i>
+      </span>
+      <p style="margin:0; flex:1; min-width:220px">Bootstrap Icons, traço linear 1,5 px, cantos arredondados. Ícone ativo em vermelho. Sem ícones preenchidos coloridos.</p>
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ 06 #}
+  <section class="mm-sec" id="componentes">
+    <div class="mm-sec__num">06</div>
+    <h2>Componentes de interface</h2>
+    <p class="mm-sec__sub">Peças do sistema, na versão clara e na tela escura da TV.</p>
+    <div style="display:flex; flex-wrap:wrap; gap:.6rem; align-items:center">
+      <span class="mm-btn mm-btn--pri">Salvar chamada</span>
+      <span class="mm-btn mm-btn--sec">Secundário</span>
+      <span class="mm-btn mm-btn--ghost">Cancelar</span>
+      <span class="mm-btn mm-btn--link">Ver detalhes →</span>
+    </div>
+    <div class="mm-grade" style="--min: 220px; margin-top:1rem">
+      <div class="mm-campo"><label>Nome do aluno</label><div>Ana Souza</div></div>
+      <div style="display:flex; gap:.5rem; align-items:center; flex-wrap:wrap">
+        <span class="mm-status mm-status--pago">Pago</span><span class="mm-status mm-status--atrasado">Atrasado</span><span class="mm-status mm-status--aberto">Em aberto</span>
+      </div>
+      <div class="mm-plano"><small class="u-muted">Plano</small><br><b>Mensal</b></div>
+      <div class="mm-plano mm-plano--sel"><small class="u-muted">Plano · selecionado</small><br><b>Família</b></div>
+    </div>
+    <div style="margin-top:1rem; overflow-x:auto">
+      <table class="mm-tabela">
+        <thead><tr><th>Aluno</th><th>Faixa</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Ana Souza</td><td><span class="mm-obi" style="width:40px; background:#1D4ED8"></span></td><td><span class="mm-status mm-status--pago">Pago</span></td></tr>
+          <tr><td>Pedro Lima</td><td><span class="mm-obi" style="width:40px; background:#F97316"></span></td><td><span class="mm-status mm-status--atrasado">Atrasado</span></td></tr>
+          <tr><td>Lia Rocha</td><td><span class="mm-obi" style="width:40px; background:#FFFFFF"></span></td><td><span class="mm-status mm-status--aberto">Em aberto</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="mm-grade" style="--min: 260px; margin-top:1rem">
+      <div>
+        <div class="mm-lateral">
+          <div class="topo"><span class="mm-iniciais">DK</span> Dojô Kaizen</div>
+          <div class="ativo">Painel</div><div>Alunos</div><div>Chamada</div><div>Financeiro</div><div>Exames</div><div>Eventos</div>
+        </div>
+        <div class="mm-legenda">Barra lateral 285 px · item ativo vermelho</div>
+      </div>
+      <div>
+        <div class="mm-tv">
+          <div style="color:#b9b7b4; letter-spacing:.2em; font-size:.8rem">ROUND 2 / 5</div>
+          <div class="mm-tv__tempo">03:47</div>
+          <div class="mm-tv__lados">
+            <div style="background:#fff; color:#141414">BRANCO · SILVA<b>1</b></div>
+            <div style="background:#E4001B">VERMELHO · COSTA<b>0</b></div>
+          </div>
+        </div>
+        <div class="mm-legenda">Tela da TV — cronômetro e placar. Números ≥ 20% da altura da tela · leitura a 5 m · só preto, branco e vermelho.</div>
+      </div>
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ 07 #}
+  <section class="mm-sec" id="cobranding">
+    <div class="mm-sec__num">07</div>
+    <h2>Co-branding</h2>
+    <p class="mm-sec__sub">A academia é a protagonista. A Unimaster é a casa por trás — discreta, mas sempre presente.</p>
+    <div class="mm-grade" style="--min: 220px">
+      <div class="mm-mini"><div class="mm-mini__rot">Sistema</div>
+        <div style="display:flex; align-items:center; gap:.5rem; font-weight:700"><span class="mm-iniciais">DK</span> Dojô Kaizen</div>
+        <div class="mm-powered" style="margin-top:.8rem">{{ simbolo(14) }} Powered by Unimaster</div></div>
+      <div class="mm-mini"><div class="mm-mini__rot">Recibo PDF</div>
+        <b>Dojô Kaizen</b><div style="margin:.4rem 0">Mensalidade dez/26 · R$ 150,00</div>
+        <div class="mm-powered">{{ simbolo(14) }} Emitido via Unimaster</div></div>
+      <div class="mm-mini"><div class="mm-mini__rot">E-mail</div>
+        <b>Dojô Kaizen</b><div style="margin:.4rem 0">Sua mensalidade vence amanhã.</div>
+        <div class="mm-powered">Enviado por Unimaster · gestão de academias</div></div>
+      <div class="mm-mini"><div class="mm-mini__rot">App do aluno</div>
+        <div style="display:flex; align-items:center; gap:.5rem; font-weight:700"><span class="mm-iniciais">DK</span> Dojô Kaizen</div>
+        <div class="mm-powered" style="margin-top:.8rem">{{ simbolo(14) }} Powered by Unimaster</div></div>
+    </div>
+    <div class="mm-grade" style="--min: 240px; margin-top:.8rem">
+      <div class="mm-card"><b>Hierarquia</b><p>Logo da academia sempre maior. Selo Unimaster no máximo 40% da altura dele.</p></div>
+      <div class="mm-card mm-card--escuro"><b class="mm-red">Onde a Unimaster lidera</b><p>Login geral, landing page, cobrança da assinatura e e-mails do sistema.</p></div>
+      <div class="mm-card"><b>Logo da academia</b><p>Aceita qualquer cor. Sem logo, usamos as iniciais em quadrado preto.</p></div>
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ 08 #}
+  <section class="mm-sec" id="aplicacoes">
+    <div class="mm-sec__num">08</div>
+    <h2>Aplicações</h2>
+    <p class="mm-sec__sub">A marca no dia a dia: telas, redes sociais, papel e tatame.</p>
+    <div class="mm-grade" style="--min: 230px">
+      <div class="mm-mini" style="background:#141414; color:#fff; border-color:#141414"><div class="mm-mini__rot">Tela de login</div>
+        <span class="mm-horiz">{{ simbolo(30, '#FFFFFF') }} {{ palavra('#FFFFFF') }}</span>
+        <div style="font-family:'Poppins',sans-serif; font-weight:700; font-size:1.15rem; margin:1rem 0">{{ m.slogan }}</div>
+        <div style="background:#FAF9F7; border-radius:8px; padding:.6rem; color:#1c1c1c">
+          <div style="border:1px solid #E6E4E0; border-radius:6px; height:28px; background:#fff; margin-bottom:.5rem"></div>
+          <div style="background:#1c1c1c; color:#fff; text-align:center; border-radius:6px; padding:.35rem; font-weight:700; font-size:.78rem; letter-spacing:.1em">ENTRAR</div>
+        </div></div>
+      <div class="mm-mini"><div class="mm-mini__rot">Ícone do app</div>
+        <div style="display:flex; gap:1rem; align-items:flex-end; justify-content:center; padding:1rem 0">
+          <span class="mm-app">{{ simbolo(54, '#FFFFFF') }}</span>
+          <span class="mm-app" style="width:56px; height:56px; border-radius:14px">{{ simbolo(36, '#FFFFFF') }}</span>
+          <span class="mm-app" style="width:32px; height:32px; border-radius:8px">{{ simbolo(20, '#FFFFFF') }}</span>
+        </div></div>
+      <div><div class="mm-mini__rot">Post de Instagram</div>
+        <div class="mm-post"><img src="{{ url_for('static', filename='img/marca/foto-acao.jpg') }}" alt="" loading="lazy"><div>Menos papel.<br>Mais treino.</div></div></div>
+      <div class="mm-mini"><div class="mm-mini__rot">Cobrança no WhatsApp</div>
+        <div class="mm-zap"><div class="mm-zap__balao"><b>Dojô Kaizen</b><br>Olá, Marina! A mensalidade de dezembro do Pedro (R$ 150,00) vence dia 10.
+          <div style="margin-top:.5rem; background:#E4001B; color:#fff; border-radius:6px; text-align:center; padding:.3rem; font-weight:600">Pagar com PIX</div>
+          <div class="mm-powered" style="margin-top:.3rem">via Unimaster</div></div></div></div>
+      <div class="mm-mini mm-recibo"><div class="mm-mini__rot">Recibo em PDF</div>
+        <div style="display:flex; justify-content:space-between; border-bottom:3px solid #E4001B; padding-bottom:.4rem"><span class="t">RECIBO</span><span style="font-family:'JetBrains Mono',monospace">0482</span></div>
+        <div style="margin:.6rem 0 .2rem">Recebemos de Marina Lima</div>
+        <div class="u-muted">Mensalidade dez/2026 — Pedro</div>
+        <div class="valor" style="margin:.5rem 0">R$ 150,00</div>
+        <div class="mm-powered">Dojô Kaizen · Unimaster</div></div>
+      <div class="mm-mini"><div class="mm-mini__rot">Apostila de exame</div>
+        <div style="display:flex; align-items:center; gap:.5rem; font-family:'Roboto Slab',serif; font-weight:700"><span class="mm-obi" style="width:34px; background:#F97316"></span> Faixa Laranja</div>
+        <div style="margin-top:.6rem; font-weight:700; font-size:.8rem" class="mm-red">Nage-waza</div>
+        <ol class="mm-lista"><li>O-soto-gari</li><li>Ippon-seoi-nage</li><li>Harai-goshi</li></ol>
+        <div style="margin-top:.4rem; font-weight:700; font-size:.8rem" class="mm-red">Katame-waza</div>
+        <ol class="mm-lista"><li>Kesa-gatame</li><li>Yoko-shiho-gatame</li></ol></div>
+      <div><div class="mm-mini__rot">Carteirinha do aluno</div>
+        <div class="mm-cart">
+          <div style="display:flex; justify-content:space-between; align-items:center"><span style="font-weight:700">Dojô Kaizen</span>{{ simbolo(20, '#FFFFFF') }}</div>
+          <div style="display:flex; gap:.8rem; align-items:center; margin:1rem 0 2.2rem">
+            <span style="width:52px; height:52px; border-radius:8px; background:#2a2a2a; display:grid; place-items:center"><i class="bi bi-person" style="font-size:1.6rem; color:#6f6d6a"></i></span>
+            <span><b style="font-size:1.05rem">Pedro Lima</b><br><small style="color:#b9b7b4; font-family:'JetBrains Mono',monospace">Nº 00231 · Judô</small></span>
+          </div>
+        </div></div>
+      <div class="mm-mini"><div class="mm-mini__rot">Judogi com patch</div>
+        <div style="display:grid; place-items:center; padding:.6rem 0">
+          <svg viewBox="0 0 120 120" width="130" height="130" aria-hidden="true">
+            <path d="M30 10 L60 30 L90 10 L115 30 L100 55 L92 50 L92 115 L28 115 L28 50 L20 55 L5 30 Z" fill="#fff" stroke="#c9c6c0" stroke-width="2"/>
+            <path d="M45 18 L60 60 L75 18" fill="none" stroke="#c9c6c0" stroke-width="3"/>
+            <rect x="28" y="72" width="64" height="9" fill="#141414"/>
+            <rect x="73" y="38" width="15" height="15" rx="3" fill="#141414"/>
+            <g transform="translate(75 40) scale(.17)"><path d="M14 8v26a18 18 0 0 0 36 0V8" fill="none" stroke="#fff" stroke-width="10"/><rect x="6" y="26" width="52" height="9" fill="#E4001B"/></g>
+          </svg>
+        </div></div>
+      <div class="mm-mini" style="grid-column: 1 / -1; min-width:0; background:#141414; color:#fff; border-color:#141414"><div class="mm-mini__rot">Apresentação comercial</div>
+        {{ simbolo(28, '#FFFFFF') }}
+        <div style="font-family:'Poppins',sans-serif; font-weight:800; font-size:1.5rem; line-height:1.1; margin:.8rem 0">Sua academia, faixa preta em gestão.</div>
+        <div style="display:flex; gap:1.4rem; font-family:'JetBrains Mono',monospace; font-size:.75rem; color:#b9b7b4">
+          <span><b style="color:#fff; font-size:1.2rem">-70%</b><br>tempo em planilha</span>
+          <span><b style="color:#E4001B; font-size:1.2rem">PIX</b><br>automático</span>
+        </div></div>
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ 09 #}
+  <section class="mm-sec" id="voz" style="border-bottom:0">
+    <div class="mm-sec__num">09</div>
+    <h2>Tom de voz</h2>
+    <p class="mm-sec__sub">Português do Brasil. Frases curtas. Direto e respeitoso — como um bom sensei.</p>
+    <div class="mm-voz-cab"><span></span><span style="color:#198754">✓ Certo</span><span class="mm-red">✕ Errado</span></div>
+    {% for rot, certo, errado in m.voz %}
+    <div class="mm-voz"><div class="rot">{{ rot }}</div><div class="certo">{{ certo }}</div><div class="errado">{{ errado }}</div></div>
+    {% endfor %}
+  </section>
+
+  <p class="mm-legenda" style="text-align:center; margin-top:1rem">Manual da marca Unimaster · {{ m.versao }}</p>
+</div>
+
+<script>
+(function () {
+  // Destaca na barra a seção que está na tela.
+  var links = document.querySelectorAll('#mm-nav a');
+  var mapa = {};
+  links.forEach(function (a) { mapa[a.getAttribute('href').slice(1)] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  var obs = new IntersectionObserver(function (ents) {
+    ents.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      links.forEach(function (a) { a.classList.remove('is-ativo'); });
+      var a = mapa[e.target.id];
+      if (a) { a.classList.add('is-ativo'); a.parentNode.scrollTo({ left: a.offsetLeft - 24, behavior: 'smooth' }); }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  document.querySelectorAll('.mm-sec').forEach(function (s) { obs.observe(s); });
+})();
+</script>
+{% endblock %}

@@ -2,8 +2,8 @@
     O vermelho do símbolo é fixo (#E4001B) — não acompanha a cor da academia
     nem a da modalidade, que vivem em --sh-red. -#}
 
-{% macro simbolo(tamanho=34, cor='#141414', classe='') -%}
-<svg class="um-simbolo {{ classe }}" viewBox="0 0 64 64" width="{{ tamanho }}" height="{{ tamanho }}" aria-hidden="true" focusable="false"><path d="M14 8v26a18 18 0 0 0 36 0V8" fill="none" stroke="{{ cor }}" stroke-width="10"/><rect x="6" y="26" width="52" height="9" fill="#E4001B"/><path d="M28 35l-6 16 6-2 4-14z M36 35l6 16-6-2-4-14z" fill="#E4001B"/></svg>
+{% macro simbolo(tamanho=34, cor='#141414', classe='', destaque='#E4001B', estilo='') -%}
+<svg class="um-simbolo {{ classe }}" viewBox="0 0 64 64" width="{{ tamanho }}" height="{{ tamanho }}" aria-hidden="true" focusable="false"{% if estilo %} style="{{ estilo }}"{% endif %}><path d="M14 8v26a18 18 0 0 0 36 0V8" fill="none" stroke="{{ cor }}" stroke-width="10"/><rect x="6" y="26" width="52" height="9" fill="{{ destaque }}"/><path d="M28 35l-6 16 6-2 4-14z M36 35l6 16-6-2-4-14z" fill="{{ destaque }}"/></svg>
 {%- endmacro %}
 
 {% macro palavra(cor='#141414', classe='') -%}
@@ -17,4 +17,16 @@
                 letter-spacing: .14em; line-height: 1; white-space: nowrap; }
   .um-palavra__master { color: #E4001B; }
 </style>
+{%- endmacro %}
+
+{#- Os três conceitos estudados no manual (1 = Obi, o oficial; 2 = Ensō; 3 = Tatame). -#}
+{% macro conceito(n, tamanho=64, cor='#141414') -%}
+{%- if n == 1 -%}{{ simbolo(tamanho, cor) }}
+{%- elif n == 2 -%}
+<svg class="um-simbolo" viewBox="0 0 64 64" width="{{ tamanho }}" height="{{ tamanho }}" aria-hidden="true"><path d="M54 22A25 25 0 1 0 50 50" fill="none" stroke="#E4001B" stroke-width="5" stroke-linecap="round"/><path d="M22 18v16a10 10 0 0 0 20 0V18" fill="none" stroke="{{ cor }}" stroke-width="7"/></svg>
+{%- else -%}
+<svg class="um-simbolo" viewBox="0 0 64 64" width="{{ tamanho }}" height="{{ tamanho }}" aria-hidden="true">
+{%- for x, y in [(6,6),(6,25),(6,44),(25,44),(44,44),(44,25),(44,6)] %}<rect x="{{ x }}" y="{{ y }}" width="16" height="16" rx="2" fill="{{ '#E4001B' if loop.index0 == 3 else cor }}"/>{% endfor -%}
+</svg>
+{%- endif -%}
 {%- endmacro %}

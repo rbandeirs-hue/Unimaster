@@ -447,3 +447,13 @@ def design_system():
     Restrita a admin: é documentação técnica, não tela de operação.
     """
     return render_template("cadastros/design_system.html")
+
+
+@cadastros_bp.route("/manual-marca")
+@login_required
+@role_required("admin")
+def manual_marca():
+    """Manual da marca Unimaster (v1.0): essência, logo, cores, tipografia,
+    elementos, componentes, co-branding, aplicações e tom de voz."""
+    from utils import manual_marca as mm
+    return render_template("cadastros/manual_marca.html", m=mm.dados())
