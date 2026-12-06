@@ -3219,6 +3219,39 @@ def cancelar_assinatura_recorrente(assinatura_id):
     return redirect(destino)
 
 
+_ASAAS_STATUS_PAGO = {"RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"}
+
+
+def _asaas_confirmar_pagamento(payment_id):
+    """Procura a cobrança nas contas Asaas das academias. Devolve
+    (id_academia, pagamento_da_api) se ela existe e está paga; senão None.
+    O id não é adivinhável e cada conta só enxerga as próprias cobranças, então
+    um id inventado (ou a referência de outro gateway) não passa."""
+    from utils.asaas import AsaasClient
+    pid = str(payment_id or "").strip()
+    if not pid or len(pid) > 64 or not all(ch.isalnum() or ch in "_-" for ch in pid):
+        return None
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute("""SELECT id, asaas_api_key, asaas_ambiente FROM academias
+                       WHERE asaas_api_key IS NOT NULL AND asaas_api_key <> ''""")
+        contas = cur.fetchall() or []
+    finally:
+        conn.close()
+    for c in contas:
+        try:
+            p = AsaasClient(c["asaas_api_key"], c["asaas_ambiente"]).consultar_pagamento(pid)
+        except Exception as e:
+            current_app.logger.warning(f"Webhook Asaas: consulta na conta da academia {c['id']} falhou: {e}")
+            continue
+        if p:
+            if str(p.get("status") or "").upper() in _ASAAS_STATUS_PAGO:
+                return c["id"], p
+            return None  # existe, mas ainda não está paga
+    return None
+
+
 @bp_financeiro.route("/webhook/asaas", methods=["POST"])
 @csrf.exempt
 def webhook_asaas():
@@ -3231,6 +3264,14 @@ def webhook_asaas():
         return jsonify({"ok": False, "msg": "sem payment id"}), 400
 
     if event in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
+        # O corpo do POST não prova nada: qualquer um pode chamar esta URL.
+        # A cobrança precisa existir, paga, numa conta Asaas de academia nossa;
+        # valor e referência passam a vir da API, não do POST.
+        _conf = _asaas_confirmar_pagamento(payment_id)
+        if not _conf:
+            current_app.logger.warning(f"Webhook Asaas: pagamento {str(payment_id)[:40]!r} não confirmado na API; ignorado")
+            return jsonify({"ok": False, "msg": "pagamento não confirmado"})
+        _acad_asaas, pay = _conf
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
         try:
@@ -3255,6 +3296,9 @@ def webhook_asaas():
                     (payment_id,),
                 )
                 rec = cur.fetchone()
+            if rec and rec["id_academia"] != _acad_asaas:
+                current_app.logger.warning(f"Webhook Asaas: cobrança {rec['origem']} {rec['id']} não é da academia {_acad_asaas}; ignorado")
+                return jsonify({"ok": False, "msg": "academia divergente"})
             # Assinatura do sistema (fatura da plataforma).
             if not rec:
                 try:
@@ -3281,6 +3325,11 @@ def webhook_asaas():
                 if _gid is None and _ext_g.startswith("grupo-") and _ext_g.split("-", 1)[1].isdigit():
                     _gid = int(_ext_g.split("-", 1)[1])
                 if _gid is not None:
+                    cur.execute("SELECT id_academia FROM cobranca_grupo WHERE id=%s", (_gid,))
+                    _ag = cur.fetchone()
+                    if not _ag or _ag["id_academia"] != _acad_asaas:
+                        current_app.logger.warning(f"Webhook Asaas: grupo {_gid} não é da academia {_acad_asaas}; ignorado")
+                        return jsonify({"ok": False, "msg": "academia divergente"})
                     conn.close()
                     _baixar_cobranca_paga("grupo", _gid, pay.get("value"), "Asaas")
                     return jsonify({"ok": True})
@@ -3289,12 +3338,21 @@ def webhook_asaas():
             if not rec:
                 _ext = str(pay.get("externalReference") or "")
                 if _ext.startswith("assinatura-") and _ext.split("-", 1)[1].isdigit():
+                    cur.execute("SELECT id_academia FROM alunos WHERE id=%s", (int(_ext.split("-", 1)[1]),))
+                    _aa = cur.fetchone()
+                    if not _aa or _aa["id_academia"] != _acad_asaas:
+                        current_app.logger.warning(f"Webhook Asaas: {_ext} não é da academia {_acad_asaas}; ignorado")
+                        return jsonify({"ok": False, "msg": "academia divergente"})
                     conn.close()
                     _baixar_mensalidade_recorrente(int(_ext.split("-", 1)[1]), pay.get("value"), "Asaas")
                     return jsonify({"ok": True})
                 # Matrícula (pré-cadastro) — localiza pelo payment_id armazenado
-                cur.execute("SELECT id FROM pre_cadastro WHERE matricula_payment_id=%s LIMIT 1", (str(payment_id),))
-                if cur.fetchone():
+                cur.execute("SELECT id, academia_id FROM pre_cadastro WHERE matricula_payment_id=%s LIMIT 1", (str(payment_id),))
+                _pc = cur.fetchone()
+                if _pc:
+                    if _pc["academia_id"] != _acad_asaas:
+                        current_app.logger.warning(f"Webhook Asaas: matrícula {_pc['id']} não é da academia {_acad_asaas}; ignorado")
+                        return jsonify({"ok": False, "msg": "academia divergente"})
                     conn.close()
                     _baixar_matricula_paga(payment_id=payment_id)
                     return jsonify({"ok": True})

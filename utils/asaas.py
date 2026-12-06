@@ -89,6 +89,18 @@ class AsaasClient:
             raise RuntimeError(f"Falha ao criar cobrança no Asaas: {j}")
         return j
 
+    def consultar_pagamento(self, payment_id):
+        """GET /payments/{id}: a cobrança como o Asaas a vê, ou None se não existir
+        nesta conta. É a fonte de verdade do webhook (o corpo do POST não é)."""
+        if not self.api_key or not payment_id:
+            return None
+        r = requests.get(f"{self._base_url()}/payments/{payment_id}",
+                         headers=self._headers(), timeout=TIMEOUT)
+        if r.status_code != 200:
+            return None
+        j = r.json() or {}
+        return j if str(j.get("id") or "") == str(payment_id) else None
+
     def obter_pix_qrcode(self, payment_id):
         """Retorna {encodedImage, payload, ...} do QR Code PIX da cobrança."""
         r = requests.get(f"{self._base_url()}/payments/{payment_id}/pixQrCode", headers=self._headers(), timeout=TIMEOUT)
