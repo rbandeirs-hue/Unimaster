@@ -12,7 +12,7 @@ da API.
 Nada aqui grava: as funções de baixa viram espiões e a consulta à API é
 simulada.
 
-Uso:  PYTHONPATH=. .venv/bin/python tests/test_webhook_asaas.py
+Uso:  PYTHONPATH=. .venv/bin/python tests/test_webhook_asaas_efi.py
 """
 import sys
 from pathlib import Path
@@ -115,6 +115,34 @@ def main():
                    fin._asaas_confirmar_pagamento("pay_pendente") is None)
         finally:
             asaas.AsaasClient.consultar_pagamento = orig
+
+    # 7) EFÍ: o mesmo princípio. Corpo com valor 0,01 e txid conhecido não baixa
+    #    sem a API dizer CONCLUIDA; com a API, o valor é o da API.
+    print("\nWebhook da EFÍ\n")
+    chamadas = []
+    orig = (fin._achar_cobranca_por_payment_id, fin._baixar_cobranca_paga,
+            fin._baixar_matricula_paga, fin._efi_confirmar_pagamento)
+    fin._achar_cobranca_por_payment_id = lambda txid, gw: ("mensalidade", 999999, aluno["id_academia"])
+    fin._baixar_cobranca_paga = lambda *a, **k: chamadas.append(a)
+    fin._baixar_matricula_paga = lambda *a, **k: chamadas.append(("matricula", k))
+    try:
+        corpo = {"pix": [{"txid": "abc123def456ghi789jkl012mno", "valor": "0.01"}]}
+        fin._efi_confirmar_pagamento = lambda acad, txid: None
+        app.test_client().post("/financeiro/webhook/efi/pix", json=corpo)
+        checar("EFÍ sem confirmação não baixa", chamadas == [], chamadas)
+        fin._efi_confirmar_pagamento = lambda acad, txid: 150.0
+        app.test_client().post("/financeiro/webhook/efi/pix", json=corpo)
+        checar("EFÍ confirmada baixa com o valor da API",
+               chamadas == [("mensalidade", 999999, 150.0, "EFÍ")], chamadas)
+        chamadas.clear()
+        app.test_client().post("/financeiro/webhook/efi/pix", json={"pix": [{"txid": "../../x"}]})
+        checar("EFÍ txid inválido ignorado", chamadas == [], chamadas)
+    finally:
+        (fin._achar_cobranca_por_payment_id, fin._baixar_cobranca_paga,
+         fin._baixar_matricula_paga, fin._efi_confirmar_pagamento) = orig
+    with app.app_context():
+        checar("EFÍ: academia sem credenciais → None",
+               fin._efi_confirmar_pagamento(aluno["id_academia"], "abc123def456ghi789jkl012mno") is None)
 
     print()
     if _falhas:

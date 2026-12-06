@@ -4427,25 +4427,59 @@ def webhook_efi():
     pix_list = data.get("pix") or []
     if not isinstance(pix_list, list):
         return jsonify({"ok": True})
-    for p in pix_list:
+    for p in pix_list[:50]:
         try:
-            txid = p.get("txid")
-            if not txid:
+            txid = str((p or {}).get("txid") or "").strip()
+            if not txid or len(txid) > 35 or not txid.isalnum():
                 continue
-            origem, rid, _ = _achar_cobranca_por_payment_id(txid, "efi")
-            valor_pago = None
-            try:
-                if p.get("valor"):
-                    valor_pago = float(p["valor"])
-            except (TypeError, ValueError):
-                valor_pago = None
+            origem, rid, id_acad = _achar_cobranca_por_payment_id(txid, "efi")
+            if not origem:
+                conn = get_db_connection()
+                cur = conn.cursor(dictionary=True)
+                try:
+                    cur.execute("SELECT academia_id FROM pre_cadastro WHERE matricula_payment_id=%s LIMIT 1", (txid,))
+                    _pc = cur.fetchone()
+                finally:
+                    conn.close()
+                if not _pc:
+                    continue  # txid não corresponde a cobrança nem matrícula conhecida
+                id_acad = _pc["academia_id"]
+            # O corpo não é assinado: valor e status vêm da API da EFÍ, na conta
+            # da academia dona da cobrança.
+            valor_pago = _efi_confirmar_pagamento(id_acad, txid)
+            if valor_pago is None:
+                current_app.logger.warning(f"Webhook EFÍ: txid {txid} não confirmado na API; ignorado")
+                continue
             if origem:
                 _baixar_cobranca_paga(origem, rid, valor_pago, "EFÍ")
-            elif not _baixar_matricula_paga(payment_id=txid):
-                pass  # txid não corresponde a cobrança nem matrícula conhecida
+            else:
+                _baixar_matricula_paga(payment_id=txid)
         except Exception as e:
             current_app.logger.error(f"Webhook EFÍ erro: {e}", exc_info=True)
     return jsonify({"ok": True})
+
+
+def _efi_confirmar_pagamento(id_academia, txid):
+    """Valor recebido da cobrança Pix, se a EFÍ a dá como CONCLUIDA na conta da
+    academia; senão None."""
+    from utils.efi import EfiClient
+    cfg = _gateway_config_academia(id_academia) or {}
+    cli = EfiClient(cfg.get("efi_client_id"), cfg.get("efi_client_secret"),
+                    cfg.get("efi_certificate"), cfg.get("efi_pix_key"), cfg.get("efi_ambiente"))
+    if not cli.configurado:
+        return None
+    try:
+        cob = cli.consultar_cobranca(txid)
+    except Exception as e:
+        current_app.logger.warning(f"Webhook EFÍ: consulta do txid {txid} falhou: {e}")
+        return None
+    if not cob or str(cob.get("status") or "").upper() != "CONCLUIDA":
+        return None
+    try:
+        recebido = sum(float(x.get("valor") or 0) for x in (cob.get("pix") or []))
+        return recebido or float((cob.get("valor") or {}).get("original") or 0) or None
+    except (TypeError, ValueError):
+        return None
 
 
 # ============================================================

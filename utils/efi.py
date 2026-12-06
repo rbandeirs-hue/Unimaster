@@ -127,6 +127,27 @@ class EfiClient:
             except OSError:
                 pass
 
+    def consultar_cobranca(self, txid):
+        """GET /v2/cob/{txid}: a cobrança como a EFÍ a vê, ou None. É a fonte de
+        verdade do webhook (o corpo do POST não é)."""
+        if not self.configurado or not txid:
+            return None
+        cert_path = self._escrever_cert()
+        try:
+            token = self._token(cert_path)
+            r = requests.get(f"{self._base_url()}/v2/cob/{txid}",
+                             headers={"Authorization": f"Bearer {token}"},
+                             cert=cert_path, timeout=TIMEOUT)
+            if r.status_code != 200:
+                return None
+            j = r.json() or {}
+            return j if str(j.get("txid") or "") == str(txid) else None
+        finally:
+            try:
+                os.remove(cert_path)
+            except OSError:
+                pass
+
     def configurar_webhook(self, webhook_url):
         """Registra a URL de webhook para a chave Pix recebedora."""
         if not self.configurado:
