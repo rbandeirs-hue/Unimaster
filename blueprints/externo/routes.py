@@ -9,9 +9,53 @@ Para uso no local da competição (tablet, celular).
 """
 from flask import Blueprint, render_template, redirect, url_for, session, request, abort, jsonify
 from config import get_db_connection
+import hashlib
+import hmac
+from flask import current_app
+from flask_login import current_user
 
 bp_externo = Blueprint("externo", __name__, url_prefix="/externo")
 # Isento de CSRF globalmente via csrf.exempt(bp_externo) em app.py
+
+# Quem abre o link externo com o token do evento ganha, na sessão, acesso só a
+# esse evento. Sem token, só a equipe logada entra: o id do evento é sequencial
+# e as telas apagam chaves, criam lutas e inscrições.
+_SESSAO_EXTERNO = "externo_evento_ok"
+_MODOS_EQUIPE = {"admin", "federacao", "associacao", "academia", "professor"}
+
+
+def token_externo(evento_id):
+    """Token do link externo do evento: HMAC do id com o SECRET_KEY."""
+    chave = (current_app.config.get("SECRET_KEY") or "").encode()
+    return hmac.new(chave, f"externo:{int(evento_id)}".encode(), hashlib.sha256).hexdigest()[:24]
+
+
+@bp_externo.app_template_global()
+def link_externo(evento_id, rota="externo.index", **kw):
+    """URL do acesso externo já com o token (para as telas internas)."""
+    return url_for(rota, evento_id=evento_id, k=token_externo(evento_id), _external=False, **kw)
+
+
+def externo_liberado(evento_id):
+    """Sessão liberada para o evento (pelo token) ou equipe logada."""
+    if evento_id is not None and session.get(_SESSAO_EXTERNO) == int(evento_id):
+        return True
+    return bool(current_user.is_authenticated and session.get("modo_painel") in _MODOS_EQUIPE)
+
+
+@bp_externo.before_request
+def _exigir_token_externo():
+    evento_id = (request.view_args or {}).get("evento_id")
+    if evento_id is None:
+        abort(404)
+    k = (request.args.get("k") or "").strip()
+    if k and hmac.compare_digest(k, token_externo(evento_id)):
+        session[_SESSAO_EXTERNO] = int(evento_id)
+        return None
+    if externo_liberado(evento_id):
+        return None
+    return ("Link de acesso externo inválido ou expirado. Peça o link atualizado "
+            "à organização da competição."), 403
 
 
 def _evento_valido(evento_id):
@@ -56,7 +100,6 @@ def index(evento_id):
     evento = _evento_valido(evento_id)
     if not evento:
         return "Competição não encontrada.", 404
-    session["externo_evento_id"] = evento_id
     return render_template("externo/index.html", evento=evento)
 
 
@@ -66,7 +109,6 @@ def inscricoes(evento_id):
     evento = _evento_valido(evento_id)
     if not evento:
         return "Competição não encontrada.", 404
-    session["externo_evento_id"] = evento_id
 
     import json
     conn = get_db_connection()
@@ -107,7 +149,6 @@ def categorias(evento_id):
     evento = _evento_valido(evento_id)
     if not evento:
         return "Competição não encontrada.", 404
-    session["externo_evento_id"] = evento_id
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -130,7 +171,6 @@ def chaves(evento_id):
     evento = _evento_valido(evento_id)
     if not evento:
         return "Competição não encontrada.", 404
-    session["externo_evento_id"] = evento_id
 
     import json
     from flask import flash
@@ -309,7 +349,6 @@ def sumulas(evento_id):
     evento = _evento_valido(evento_id)
     if not evento:
         return "Competição não encontrada.", 404
-    session["externo_evento_id"] = evento_id
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -348,7 +387,6 @@ def sumula_luta_imprimir_externo(evento_id, luta_id):
     evento_chk = _evento_valido(evento_id)
     if not evento_chk:
         abort(404)
-    session["externo_evento_id"] = evento_id
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -380,7 +418,6 @@ def sumulas_imprimir_todas_externo(evento_id):
     evento_chk = _evento_valido(evento_id)
     if not evento_chk:
         abort(404)
-    session["externo_evento_id"] = evento_id
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -413,7 +450,6 @@ def participantes_avulsos(evento_id):
     evento = _evento_valido(evento_id)
     if not evento:
         return "Competição não encontrada.", 404
-    session["externo_evento_id"] = evento_id
 
     import json
     from flask import flash
@@ -523,7 +559,6 @@ def placar_lista(evento_id):
             "Este registro é um evento geral (sem lutas no sistema).",
             403,
         )
-    session["externo_evento_id"] = evento_id
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -563,7 +598,6 @@ def placar_controle(evento_id, luta_id):
         return "Competição não encontrada.", 404
     if evento.get("tipo") != "competicao":
         return "Placar disponível apenas para competições.", 403
-    session["externo_evento_id"] = evento_id
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -809,7 +843,6 @@ def placar_chave_visual(evento_id):
         return "Competição não encontrada.", 404
     if evento.get("tipo") != "competicao":
         return "Disponível apenas para competições de judô.", 403
-    session["externo_evento_id"] = evento_id
 
     categoria_nome = request.args.get("categoria", "").strip()
     conn = get_db_connection()
@@ -872,7 +905,6 @@ def placar_nova_luta(evento_id):
         return "Competição não encontrada.", 404
     if evento.get("tipo") != "competicao":
         return "Placar disponível apenas para competições.", 403
-    session["externo_evento_id"] = evento_id
 
     from flask import flash
 

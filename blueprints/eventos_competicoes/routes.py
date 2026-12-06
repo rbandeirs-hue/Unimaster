@@ -7305,11 +7305,10 @@ def placar_judo_api_estado(luta_id):
 
 
 def _placar_permitido_externo(luta):
-    """Permite acesso externo via session quando evento_id corresponde."""
-    if current_user.is_authenticated:
-        return True
-    externo_evento = session.get("externo_evento_id")
-    return externo_evento is not None and luta and luta.get("evento_id") == externo_evento
+    """Equipe logada (não aluno/responsável) ou mesa que abriu o link externo
+    com o token deste evento."""
+    from blueprints.externo.routes import externo_liberado
+    return bool(luta) and externo_liberado(luta.get("evento_id"))
 
 
 def _placar_id_operador():
