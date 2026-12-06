@@ -151,9 +151,20 @@ def consultar(token):
             flash("Informe um CPF válido, com 11 dígitos.", "warning")
             return redirect(url_for("zempo_publico.inicio", token=token))
 
+        nascimento = (request.form.get("data_nascimento") or "").strip()
+        if not _data_iso_valida(nascimento):
+            flash("Informe a data de nascimento do aluno.", "warning")
+            return redirect(url_for("zempo_publico.inicio", token=token))
+
         cpf_fmt = mapper._cpf_formatado(cpf_digitos)
         aluno, origem = _buscar_no_sistema(cur, cpf_digitos, assoc["id"])
         aviso = None
+
+        # CPF não é segredo: a ficha (endereço, RG, pais, foto) só aparece se a
+        # data de nascimento também bater. A mensagem não diz qual dos dois errou.
+        if aluno and not _nascimento_confere(aluno.get("data_nascimento"), nascimento):
+            flash(_MSG_NAO_CONFERE, "warning")
+            return redirect(url_for("zempo_publico.inicio", token=token))
 
         if aluno:
             if (aluno.get("zempo") or "").strip():
@@ -163,8 +174,13 @@ def consultar(token):
             valores = _valores_do_aluno(aluno)
         else:
             valores, aviso = _valores_do_zempo(assoc, cpf_digitos)
+            if valores.get("data_nascimento") and valores["data_nascimento"] != nascimento:
+                flash(_MSG_NAO_CONFERE, "warning")
+                return redirect(url_for("zempo_publico.inicio", token=token))
             origem = "zempo" if valores else "novo"
             valores = valores or {}
+        if not valores.get("data_nascimento"):
+            valores["data_nascimento"] = nascimento
 
         faltando = _faltando(valores)
     finally:
@@ -178,6 +194,26 @@ def consultar(token):
         campos=CAMPOS_FORM, valores=valores, faltando=faltando,
         academias=academias, aluno_id=(aluno or {}).get("id"), origem=origem,
         ufs=sorted(mapper.UF_PARA_ID), faixas=mapper.FAIXAS_EM_ORDEM)
+
+
+_MSG_NAO_CONFERE = ("Não conseguimos confirmar os dados. Confira o CPF e a data de "
+                    "nascimento ou fale com a sua academia.")
+
+
+def _data_iso_valida(texto):
+    try:
+        datetime.strptime(texto or "", "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
+def _nascimento_confere(guardada, informada):
+    """Sem data guardada não há o que conferir; com data, tem de ser igual."""
+    if not guardada:
+        return True
+    g = guardada.strftime("%Y-%m-%d") if hasattr(guardada, "strftime") else str(guardada)[:10]
+    return g == (informada or "").strip()
 
 
 def _buscar_no_sistema(cur, cpf_digitos, id_associacao):
@@ -288,9 +324,20 @@ def enviar(token):
         academias = _academias_da_associacao(cur, assoc["id"])
 
         cpf_digitos = _digitos(request.form.get("cpf"))
-        aluno_id = request.form.get("aluno_id", type=int)
         valores = {nome: (request.form.get(nome) or "").strip()
                    for nome in COLUNAS_PERMITIDAS}
+        # Quem será atualizado sai do CPF, aqui no servidor — nunca de um campo
+        # oculto do formulário, que qualquer um troca. E o cadastro existente só
+        # é alterado com a data de nascimento que já está nele.
+        aluno_id = None
+        if len(cpf_digitos) == 11:
+            existente, _ = _buscar_no_sistema(cur, cpf_digitos, assoc["id"])
+            if existente:
+                if not _nascimento_confere(existente.get("data_nascimento"),
+                                           valores.get("data_nascimento")):
+                    flash(_MSG_NAO_CONFERE, "warning")
+                    return redirect(url_for("zempo_publico.inicio", token=token))
+                aluno_id = existente["id"]
 
         # "Não possuo RG": repete o CPF no campo. Refeito aqui porque o campo vai
         # readonly no navegador e não se pode confiar só no JavaScript.
