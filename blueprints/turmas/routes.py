@@ -102,6 +102,39 @@ def _get_academias_ids():
         return []
 
 
+def _academia_permitida(id_academia):
+    """True se a academia está entre as do usuário (admin: qualquer uma).
+
+    O id vem do formulário: sem esta conferência o gestor de A criava ou
+    movia turma para a academia B.
+    """
+    try:
+        return int(id_academia) in {int(x) for x in _get_academias_ids()}
+    except (TypeError, ValueError):
+        return False
+
+
+def _voltar_seguro(*candidatos, padrao):
+    """Primeiro destino de volta que é deste site; senão `padrao`.
+
+    `next` e o Referer vêm do navegador: aceitar qualquer URL era um
+    redirecionamento aberto. O Referer do próprio site vira caminho relativo.
+    """
+    from urllib.parse import urlsplit
+
+    for url in candidatos:
+        if not url:
+            continue
+        partes = urlsplit(url)
+        if partes.scheme or partes.netloc:
+            if partes.netloc != request.host:
+                continue
+            url = partes.path + (("?" + partes.query) if partes.query else "")
+        if url.startswith("/") and "//" not in url and "\\" not in url:
+            return url
+    return padrao
+
+
 # Função auxiliar para obter o perfil de forma segura
 def get_user_profile():
     """Retorna o perfil do usuário logado ou 'Visitante' se não estiver definido."""
@@ -333,7 +366,9 @@ def cadastro_turma():
     perfil_usuario = get_user_profile()
 
     acad_id = request.args.get("academia_id", type=int) or session.get("academia_gerenciamento_id")
-    back_url = request.args.get("next") or request.referrer or (url_for("academia.painel_academia", academia_id=acad_id) if acad_id else url_for("academia.painel_academia"))
+    back_url = _voltar_seguro(
+        request.args.get("next"), request.referrer,
+        padrao=(url_for("academia.painel_academia", academia_id=acad_id) if acad_id else url_for("academia.painel_academia")))
 
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
@@ -370,6 +405,11 @@ def cadastro_turma():
 
         if not id_academia and academias:
             flash("Selecione uma academia.", "danger")
+            db.close()
+            return redirect(url_for('turmas.cadastro_turma'))
+        # A academia vem do formulário: só uma das do próprio usuário.
+        if not id_academia or not _academia_permitida(id_academia):
+            flash("Academia inválida ou sem permissão.", "danger")
             db.close()
             return redirect(url_for('turmas.cadastro_turma'))
 
@@ -438,7 +478,7 @@ def cadastro_turma():
         db.commit()
         db.close()
         flash("Turma cadastrada com sucesso!", "success")
-        redirect_url = request.form.get("next") or back_url
+        redirect_url = _voltar_seguro(request.form.get("next"), padrao=back_url)
         return redirect(redirect_url)
 
     # Modalidades liberadas pela academia (academia_modalidades), excluindo privadas sem acesso
@@ -531,9 +571,17 @@ def editar_turma(turma_id):
     cursor.execute("SELECT * FROM turmas WHERE TurmaID=%s", (turma_id,))
     turma = cursor.fetchone()
     acad_id = turma.get("id_academia") if turma else request.args.get("academia_id", type=int) or session.get("academia_gerenciamento_id")
-    back_url = request.args.get("next") or request.referrer or (url_for("academia.painel_academia", academia_id=acad_id) if acad_id else url_for("academia.painel_academia"))
+    back_url = _voltar_seguro(
+        request.args.get("next"), request.referrer,
+        padrao=(url_for("academia.painel_academia", academia_id=acad_id) if acad_id else url_for("academia.painel_academia")))
     if not turma:
         flash("Turma não encontrada.", "danger")
+        db.close()
+        return redirect(url_for('turmas.lista_turmas'))
+    # Só abre/edita turma de academia do usuário (admin vê todas): o id da
+    # turma vem na URL e qualquer gestor podia editar a de outra academia.
+    if not _academia_permitida(turma.get("id_academia")) and not current_user.has_role("admin"):
+        flash("Você não tem permissão para editar esta turma.", "danger")
         db.close()
         return redirect(url_for('turmas.lista_turmas'))
 
@@ -643,6 +691,11 @@ def editar_turma(turma_id):
         controla_limite = 1 if request.form.get('controla_limite') == '1' else 0
         observacoes = request.form.get('observacoes', '').strip()
         id_academia = request.form.get('id_academia') or (ids_acad[0] if ids_acad else None)
+        # Trocar a academia da turma só para outra que também seja do usuário.
+        if not id_academia or not _academia_permitida(id_academia):
+            flash("Academia inválida ou sem permissão.", "danger")
+            db.close()
+            return redirect(url_for('turmas.editar_turma', turma_id=turma_id))
 
         professor_nome = turma.get("Professor", "")
         if professor_responsavel_id:
@@ -713,7 +766,7 @@ def editar_turma(turma_id):
         db.commit()
         db.close()
         flash("Turma atualizada com sucesso!", "success")
-        redirect_url = request.form.get("next") or back_url
+        redirect_url = _voltar_seguro(request.form.get("next"), padrao=back_url)
         return redirect(redirect_url)
 
     def _fmt_time(v):

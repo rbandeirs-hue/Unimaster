@@ -1211,6 +1211,33 @@ def _get_academia_filtro_presencas():
         return None
 
 
+def _turma_da_academia(cursor, turma_id, academia_id):
+    """True se a turma é da academia validada do usuário (admin: qualquer turma).
+
+    O turma_id vem do formulário/URL: sem isso o professor de A apagava ou
+    regravava a chamada de uma turma de B.
+    """
+    if current_user.has_role("admin"):
+        return True
+    if not turma_id or not academia_id:
+        return False
+    cursor.execute("SELECT id_academia FROM turmas WHERE TurmaID = %s", (turma_id,))
+    row = cursor.fetchone()
+    return bool(row) and row.get("id_academia") is not None and int(row["id_academia"]) == int(academia_id)
+
+
+def _aluno_visivel(cursor, aluno_id, academia_id):
+    """True se o aluno é da academia validada do usuário (admin: qualquer um).
+
+    Sem academia válida nega: o `if academia_id and ...` antigo liberava tudo
+    quando vinha `?academia_id=` de uma academia alheia ou inexistente.
+    """
+    if current_user.has_role("admin"):
+        return True
+    from utils.alunos_academias import aluno_vinculado_a_academia
+    return bool(academia_id) and aluno_vinculado_a_academia(cursor, aluno_id, academia_id)
+
+
 @bp_presencas.route('/registro_presenca', methods=['GET', 'POST'])
 @login_required
 def registro_presenca():
@@ -1264,6 +1291,15 @@ def registro_presenca():
                 horario_raw = str(hora_inicio)[:5]
     horario_aula = _normalizar_horario_aula(horario_raw)
     horario_aula_form = horario_aula[:5]
+
+    # Gravar/apagar chamada só em turma da academia do usuário.
+    _altera_chamada = request.method == "POST" or (
+        request.args.get("remover_aluno_outra_turma") or request.args.get("remover_presenca_avulsa"))
+    if turma_selecionada and _altera_chamada and not _turma_da_academia(cursor, turma_selecionada, academia_id):
+        db.close()
+        flash("Sem permissão para alterar esta turma.", "danger")
+        return redirect(url_for("presencas.painel_presenca"))
+
     registro_aula_atual = {}
     alunos_snapshot_ids = []
     if turma_selecionada:
@@ -2348,6 +2384,17 @@ def salvar_observacao_aluno_presenca():
         flash("Sem permissão para esta turma.", "danger")
         return redirect(url_for("presencas.registro_presenca", **_redirect_kw()))
 
+    # Mesma trava da chamada: turma da academia do usuário. O aluno pode ser
+    # de outra academia (visita na chamada), por isso não é conferido aqui.
+    _db = get_db_connection()
+    try:
+        _ok = _turma_da_academia(_db.cursor(dictionary=True), turma_id, academia_id)
+    finally:
+        _db.close()
+    if not _ok:
+        flash("Sem permissão para esta turma.", "danger")
+        return redirect(url_for("presencas.painel_presenca"))
+
     horario_aula = _normalizar_horario_aula(horario_raw)
 
     if len(obs) > 2000:
@@ -3189,7 +3236,7 @@ def relatorio_presenca_aluno(aluno_id):
         db.close()
         flash("Aluno não encontrado.", "danger")
         return redirect(url_for("presencas.painel_presenca"))
-    if academia_id and aluno.get("id_academia") != academia_id and not current_user.has_role("admin"):
+    if not _aluno_visivel(cursor, aluno_id, academia_id):
         db.close()
         flash("Você não tem permissão para ver este aluno.", "danger")
         return redirect(url_for("presencas.painel_presenca"))
@@ -3276,7 +3323,7 @@ def historico_presenca_ajax(aluno_id):
     if not aluno:
         db.close()
         return jsonify({"erro": "Aluno não encontrado."}), 404
-    if academia_id and aluno.get("id_academia") != academia_id:
+    if not _aluno_visivel(cursor, aluno_id, academia_id):
         db.close()
         return jsonify({"erro": "Acesso negado."}), 403
     if modo_professor and ids_turmas_professor:

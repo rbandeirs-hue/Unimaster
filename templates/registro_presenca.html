@@ -728,6 +728,8 @@ function abrirModalObsAluno(alunoId, nome, texto) {
 
 // Busca unificada: outra turma (mesma academia) + outra academia
 (() => {
+  // Nomes vêm do cadastro (que pode ser público): sempre escapados ao montar HTML.
+  const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const modal = document.getElementById("modalBuscaUnificada");
   if (!modal) return;
   const input = document.getElementById("buscaUnificada");
@@ -755,7 +757,7 @@ function abrirModalObsAluno(alunoId, nome, texto) {
   }
 
   function fotoHtml(foto, cls) {
-    if (foto) return `<img class="${cls}" src="{{ url_for('static', filename='uploads/') }}${foto}" alt="">`;
+    if (foto) return `<img class="${cls}" src="{{ url_for('static', filename='uploads/') }}${escH(foto)}" alt="">`;
     return `<div class="oa-foto-placeholder"><i class="bi bi-person-fill"></i></div>`;
   }
 
@@ -765,17 +767,17 @@ function abrirModalObsAluno(alunoId, nome, texto) {
       const id = `ua_${tipo}_${item.id}`;
       const chk = selecionados[item.id] ? 'checked' : '';
       const sub = tipo === 'turma'
-        ? (item.turma_origem_nome || 'Turma não informada')
-        : `${item.academia_nome || ''} · ${item.turma_nome || '—'}`;
+        ? escH(item.turma_origem_nome || 'Turma não informada')
+        : `${escH(item.academia_nome || '')} · ${escH(item.turma_nome || '—')}`;
       return `<label class="oa-item${selecionados[item.id] ? ' selecionado' : ''}" for="${id}">
         <input type="checkbox" id="${id}" ${chk}
-          data-id="${item.id}" data-nome="${(item.nome||'').replace(/"/g,'&quot;')}"
-          data-foto="${item.foto||''}" data-tipo="${tipo}"
-          data-academia="${(item.academia_nome||'').replace(/"/g,'&quot;')}"
-          data-turma="${(tipo==='turma'?item.turma_origem_nome:item.turma_nome||'').replace(/"/g,'&quot;')}">
+          data-id="${item.id}" data-nome="${escH(item.nome||'')}"
+          data-foto="${escH(item.foto||'')}" data-tipo="${tipo}"
+          data-academia="${escH(item.academia_nome||'')}"
+          data-turma="${escH(tipo==='turma'?item.turma_origem_nome:item.turma_nome||'')}">
         ${fotoHtml(item.foto, 'oa-foto')}
         <div class="oa-info">
-          <div class="oa-nome">${item.nome||''}</div>
+          <div class="oa-nome">${escH(item.nome||'')}</div>
           <div class="oa-sub">${sub}</div>
         </div>
         ${tipo==='academia' ? '<span class="badge bg-info-subtle text-info border border-info-subtle ms-auto" style="font-size:.65rem">Ext.</span>' : ''}
@@ -860,15 +862,15 @@ function abrirModalObsAluno(alunoId, nome, texto) {
         col.className = 'col-6 col-md-4 col-lg-3';
         col.dataset.externoId = item.id;
         const foto = item.foto
-          ? `<img src="{{ url_for('static', filename='uploads/') }}${item.foto}" alt="" class="registro-aluno-foto rounded-circle mb-2">`
+          ? `<img src="{{ url_for('static', filename='uploads/') }}${escH(item.foto)}" alt="" class="registro-aluno-foto rounded-circle mb-2">`
           : `<div class="registro-aluno-foto registro-aluno-foto-placeholder rounded-circle mb-2 d-flex align-items-center justify-content-center"><i class="bi bi-person-fill text-secondary"></i></div>`;
         col.innerHTML = `<div class="registro-aluno-card card-externo position-relative d-flex flex-column align-items-center text-center p-3 border rounded-3 h-100">
           <span class="badge bg-info badge-externo">Ext.</span>
           ${foto}
-          <span class="registro-aluno-nome small fw-semibold">${item.nome}</span>
+          <span class="registro-aluno-nome small fw-semibold">${escH(item.nome)}</span>
           <span class="badge bg-info mt-1" style="font-size:.65rem">Outra academia</span>
-          <div class="small text-muted mt-1"><i class="bi bi-building me-1"></i>${item.academia}</div>
-          <button type="button" class="u-btn btn-remover-externo mt-2 w-100 u-btn--pequeno" onclick="removerCardExterno(this,'${item.id}')"><i class="bi bi-x me-1"></i>Remover</button>
+          <div class="small text-muted mt-1"><i class="bi bi-building me-1"></i>${escH(item.academia)}</div>
+          <button type="button" class="u-btn btn-remover-externo mt-2 w-100 u-btn--pequeno" onclick="removerCardExterno(this,'${escH(item.id)}')"><i class="bi bi-x me-1"></i>Remover</button>
         </div>`;
         grid.appendChild(col);
       }

@@ -488,15 +488,22 @@ document.addEventListener('DOMContentLoaded', function () {
     var modoMatriculaAtual = 'normal';
     var turmaIdAtual = null;
 
+    // Nome do aluno pode vir do cadastro público: escapar antes de pôr em innerHTML.
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+        });
+    }
+
     function renderAlunoCard(a, clickHandler, readonly) {
         var div = document.createElement('div');
         div.className = 'col-12 col-md-6';
         var card = document.createElement('div');
         card.className = 'aluno-mini-card' + (readonly ? ' readonly' : '');
         var foto = a.foto_url
-            ? '<img src="' + a.foto_url + '" class="foto-mini" alt="">'
+            ? '<img src="' + esc(a.foto_url) + '" class="foto-mini" alt="">'
             : '<div class="foto-mini-placeholder"><i class="bi bi-person-fill"></i></div>';
-        card.innerHTML = foto + '<span class="nome-mini">' + (a.nome || '-') + '</span>';
+        card.innerHTML = foto + '<span class="nome-mini">' + esc(a.nome || '-') + '</span>';
         if (clickHandler) card.addEventListener('click', function () { clickHandler(a); });
         div.appendChild(card);
         return div;
@@ -508,9 +515,9 @@ document.addEventListener('DOMContentLoaded', function () {
         var card = document.createElement('div');
         card.className = 'aluno-mini-card-vinculado position-relative';
         var foto = a.foto_url
-            ? '<img src="' + a.foto_url + '" class="foto-mini" alt="">'
+            ? '<img src="' + esc(a.foto_url) + '" class="foto-mini" alt="">'
             : '<div class="foto-mini-placeholder"><i class="bi bi-person-fill"></i></div>';
-        card.innerHTML = foto + '<span class="nome-mini">' + (a.nome || '-') + '</span>' +
+        card.innerHTML = foto + '<span class="nome-mini">' + esc(a.nome || '-') + '</span>' +
             '<button type="button" class="btn-remover-turma u-btn u-btn--pequeno" title="Remover da turma"><i class="bi bi-x-lg"></i></button>';
         var btn = card.querySelector('.btn-remover-turma');
         btn.addEventListener('click', async function (e) {
@@ -603,7 +610,7 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .catch(function(err) {
                 loading.style.display = 'none';
-                vazio.innerHTML = '<p class="text-danger">Erro ao buscar alunos: ' + (err.message || '') + '</p>';
+                vazio.innerHTML = '<p class="text-danger">Erro ao buscar alunos: ' + esc(err.message || '') + '</p>';
                 vazio.style.display = 'block';
             });
     };
@@ -630,7 +637,7 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .catch(function (err) {
                 document.getElementById('modalMatricularLoading').style.display = 'none';
-                document.getElementById('modalMatricularVazio').innerHTML = '<p class="text-danger">Erro ao carregar alunos: ' + (err.message || '') + '</p>';
+                document.getElementById('modalMatricularVazio').innerHTML = '<p class="text-danger">Erro ao carregar alunos: ' + esc(err.message || '') + '</p>';
                 document.getElementById('modalMatricularVazio').style.display = 'block';
             });
     }
@@ -684,7 +691,7 @@ document.addEventListener('DOMContentLoaded', function () {
         t.setAttribute('aria-live', 'assertive');
         t.setAttribute('aria-atomic', 'true');
         t.style.maxWidth = '280px';
-        t.innerHTML = '<div class="d-flex"><div class="toast-body">' + mensagem + '</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button></div>';
+        t.innerHTML = '<div class="d-flex"><div class="toast-body">' + esc(mensagem) + '</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button></div>';
         container.appendChild(t);
         if (typeof bootstrap !== 'undefined' && bootstrap.Toast) {
             new bootstrap.Toast(t, { delay: 3000 }).show();
@@ -757,7 +764,7 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .catch(function (err) {
                 document.getElementById('modalVinculadosLoading').style.display = 'none';
-                document.getElementById('modalVinculadosVazio').innerHTML = '<p class="text-danger">Erro ao carregar: ' + (err.message || '') + '</p>';
+                document.getElementById('modalVinculadosVazio').innerHTML = '<p class="text-danger">Erro ao carregar: ' + esc(err.message || '') + '</p>';
                 document.getElementById('modalVinculadosVazio').style.display = 'block';
             });
     });
