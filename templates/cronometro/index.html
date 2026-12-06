@@ -168,8 +168,10 @@
   .cr-timer__acoes { display: flex; gap: .45rem; margin-top: .55rem; align-items: stretch; }
   .cr-timer__acoes form { display: contents; }
   .cr-timer__iniciar { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px;
-                       border-radius: 999px; background: var(--sh-red, #e4001b); color: #fff; font-weight: 700; text-decoration: none; }
-  .cr-timer__iniciar:hover, .cr-timer__iniciar:focus-visible { background: #b80016; color: #fff; }
+                       border-radius: 999px; background: transparent; color: var(--sh-red, #e4001b);
+                       border: 1.5px solid var(--sh-red, #e4001b); font-weight: 700; text-decoration: none; }
+  /* Contornado: são vários por tela, e o manual pede o vermelho raro. Cheio só no hover. */
+  .cr-timer__iniciar:hover, .cr-timer__iniciar:focus-visible { background: var(--sh-red, #e4001b); color: #fff; }
   .cr-timer__icone { appearance: none; width: 44px; min-height: 44px; flex: 0 0 auto; display: inline-flex; align-items: center;
                      justify-content: center; border: 1px solid var(--sh-line, #e6e4e0); border-radius: 999px; background: var(--sh-surface, #fff);
                      color: var(--sh-ink, #1c1c1c); font-size: 1.05rem; cursor: pointer; text-decoration: none; }
