@@ -132,7 +132,7 @@ def main():
         checar("11. a pergunta de confirmação também muda",
                "para ' + nome + '?" in tela)
 
-        rota = (ROOT / "blueprints/financeiro/routes.py").read_text(encoding="utf-8")
+        rota = (ROOT / "blueprints/financeiro/rotas_whatsapp.py").read_text(encoding="utf-8")
         checar("12. a rota valida que o aluno é da academia",
                'aluno não é desta academia' in rota)
     finally:
