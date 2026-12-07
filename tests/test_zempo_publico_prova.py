@@ -64,6 +64,12 @@ def _email(aluno_id):
 def main():
     print("\nZempo público: CPF + data de nascimento\n")
     a, b = _dois_alunos()
+    # O limitador é real (tabela limite_tentativas) e soma as rodadas do teste:
+    # zera as chaves que o teste usa, antes e depois.
+    from utils import limite_tentativas as limite
+    chaves = ["zempo:cpf:" + re.sub(r"\D", "", x["cpf"]) for x in (a, b)] + ["zempo:ip:127.0.0.1"]
+    for k in chaves:
+        limite.limpar(k)
     base = f"/zempo/form/{a['slug']}"
     certa = a["data_nascimento"].strftime("%Y-%m-%d")
     errada = (a["data_nascimento"] + timedelta(days=1)).strftime("%Y-%m-%d")
@@ -96,6 +102,8 @@ def main():
 
     checar("ficha do A intacta", _email(a["id"]) == antes_a)
     checar("ficha do B intacta", _email(b["id"]) == antes_b)
+    for k in chaves:
+        limite.limpar(k)
 
     print()
     if _falhas:
