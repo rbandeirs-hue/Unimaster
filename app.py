@@ -152,6 +152,10 @@ def aplicar_headers_seguranca(response):
     # Liberar câmera/microfone para a própria origem (necessário para captura de
     # foto no cadastro de aluno/usuário/pré-cadastro). Geolocalização permanece bloqueada.
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(self), camera=(self)"
+    # CSP só com o que não depende do JS das telas (que ainda é inline em
+    # muitos templates): sem <base> forjado, sem plugin, sem moldura de fora.
+    response.headers.setdefault(
+        "Content-Security-Policy", "base-uri 'self'; object-src 'none'; frame-ancestors 'self'")
     # Strict-Transport-Security: ativar quando o servidor usar HTTPS
     # response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
@@ -425,8 +429,17 @@ def _exigir_acesso_na_academia():
         flash(msg, "warning")
         return redirect(url_for("painel.home"))
     except Exception:
+        # Falha fechada: se a checagem quebrar (banco fora, dado inesperado), a
+        # equipe restrita não passa — antes passava, e uma exceção bastava para
+        # furar a restrição de área. Login/logout seguem livres; 503 em vez de
+        # redirecionar evita loop (a tela de destino também passaria por aqui).
         app.logger.exception("Checagem de acesso na academia")
-        return None
+        if endpoint.startswith("auth."):
+            return None
+        msg = "Não foi possível conferir seu acesso agora. Tente de novo em instantes."
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
+            return jsonify({"ok": False, "erro": msg}), 503
+        return msg, 503
 
 
 # ============================================================
