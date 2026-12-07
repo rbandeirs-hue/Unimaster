@@ -32,6 +32,7 @@ from dateutil.relativedelta import relativedelta
 from config import get_db_connection
 from utils import exame_faixa as exf
 from utils.alunos_academias import aluno_vinculado_a_academia, filtro_alunos_da_academia
+from utils.academias_usuario import academias_ids
 
 bp_exame_faixa = Blueprint("exame_faixa", __name__, url_prefix="/exame-faixa")
 
@@ -74,8 +75,12 @@ def _escopo(cur):
             esc["academia_id"] = aid
         return esc
 
-    from blueprints.eventos_competicoes.routes import _get_ids_academias
-    ids = _get_ids_academias(cur) or []
+    # Regra única das academias do usuário (utils/academias_usuario): respeita
+    # o papel por academia (gestor numa e só aluno noutra não gere a segunda) e,
+    # no modo academia, a academia escolhida na entrada. A cópia antiga, de
+    # eventos, devolvia todas as academias vinculadas, e o academia_id da URL
+    # abria banca, fichas e liberações de qualquer uma delas.
+    ids = academias_ids() or []
     if not ids:
         return esc
     ph = ",".join(["%s"] * len(ids))
@@ -2150,6 +2155,13 @@ def inscrever(evento_id):
         dono = ev.get("exame_academia_id")
         if dono and dono != aluno.get("id_academia"):
             flash("Este exame é de outra academia.", "warning")
+            return redirect(url_for("eventos_competicoes.disponiveis", **kw))
+        # Exame da associação: só para alunos de academia dessa associação. Sem
+        # esta trava, o aluno de outra associação (ou de academia independente)
+        # abria o exame pelo id, aderia a academia dele a um exame alheio e se
+        # inscrevia com a tabela de preços de outra associação.
+        if not dono and ev.get("id_associacao") != exf.associacao_da_academia(cur, aluno.get("id_academia")):
+            flash("Este exame é de outra associação.", "warning")
             return redirect(url_for("eventos_competicoes.disponiveis", **kw))
         if not _aderiu(cur, evento_id, aluno.get("id_academia")):
             # Exame da associação abre para todos os alunos: a adesão é automática.
