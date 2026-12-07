@@ -450,7 +450,19 @@ def _alvo_protegido(cur, alvo_id):
                        WHERE ru.usuario_id = %s""", (alvo_id,))
         chaves = {r["chave"] for r in cur.fetchall()}
         if escopo_amplo():
-            return "admin" in chaves
+            if "admin" in chaves:
+                return True
+            if current_user.has_role("gestor_federacao"):
+                return False
+            # Gestor de associação: não mexe em quem está acima (federação)
+            # nem no gestor de outra associação.
+            if "gestor_federacao" in chaves:
+                return True
+            if "gestor_associacao" in chaves:
+                cur.execute("SELECT id_associacao FROM usuarios WHERE id = %s", (alvo_id,))
+                alvo = cur.fetchone() or {}
+                return alvo.get("id_associacao") != getattr(current_user, "id_associacao", None)
+            return False
         if chaves & set(_PAPEIS_GLOBAIS):
             return True
         if "gestor_academia" not in chaves:
@@ -1162,7 +1174,9 @@ def sincronizar_foto_aluno():
         _, ext = os.path.splitext(foto_aluno)
         if not ext:
             ext = ".png"
-        nova_foto = f"usuario_{user_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}{ext.lower()}"
+        # Sufixo aleatório: a pasta de uploads é pública e data/hora se adivinha.
+        import uuid
+        nova_foto = f"usuario_{user_id}_{uuid.uuid4().hex[:16]}{ext.lower()}"
         arquivo_destino = os.path.join(upload_folder, nova_foto)
 
         # Copiar arquivo

@@ -1776,42 +1776,6 @@ def enviar_pos_aula(aula_id):
     return redirect(destino)
 
 
-@bp_precadastro.route("/verificar-email", methods=["POST"])
-@login_required
-def verificar_email():
-    """Verifica se um email já existe (AJAX).
-
-    Segurança: sem login respondia a qualquer um se o e-mail existe (enumeração
-    de contas); agora só equipe (login + `somente_gestao`). Nenhum template ou
-    JS chama esta rota hoje — candidata a remoção.
-    """
-    from flask import jsonify
-    data = request.get_json()
-    email = (data.get("email") or "").strip().lower() if data else ""
-    
-    if not email:
-        return jsonify({"existe": False})
-    
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-    
-    # Verificar em pre_cadastro
-    cur.execute("SELECT id FROM pre_cadastro WHERE LOWER(email) = %s", (email,))
-    if cur.fetchone():
-        cur.close()
-        conn.close()
-        return jsonify({"existe": True})
-    
-    # Verificar em usuarios
-    cur.execute("SELECT id FROM usuarios WHERE LOWER(email) = %s", (email,))
-    if cur.fetchone():
-        cur.close()
-        conn.close()
-        return jsonify({"existe": True})
-    
-    cur.close()
-    conn.close()
-    return jsonify({"existe": False})
 
 
 @bp_precadastro.route("/editar/<int:precadastro_id>", methods=["GET", "POST"])

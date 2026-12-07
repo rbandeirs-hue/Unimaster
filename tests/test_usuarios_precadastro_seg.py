@@ -5,7 +5,7 @@
    academia.
 2. `?academia_id=` do pré-cadastro só vai para a sessão se for do usuário.
 3. next/referrer só como caminho relativo do próprio site (open redirect).
-4. /precadastro/verificar-email exige login de equipe.
+4. /precadastro/verificar-email não existe mais (enumerava e-mails).
 
 Nada é gravado: `mysql.connector.connect` é trocado por um espião que executa
 só leitura (SELECT/SHOW) e anota as escritas sem executá-las.
@@ -239,6 +239,30 @@ def main():
             acs._usuario = lambda: assoc
             checar("associação: admin é protegido", ur._alvo_protegido(cur, t_admin["id"]) is True)
             checar("associação: gestor de academia não é protegido", ur._alvo_protegido(cur, g["id"]) is False)
+            cur.execute("""SELECT ru.usuario_id AS id, u.id_associacao FROM roles_usuario ru
+                           JOIN roles r ON r.id = ru.role_id JOIN usuarios u ON u.id = ru.usuario_id
+                           WHERE r.chave = 'gestor_federacao' LIMIT 1""")
+            t_fed = cur.fetchone()
+            if t_fed:
+                checar("associação: gestor de federação é protegido",
+                       ur._alvo_protegido(cur, t_fed["id"]) is True)
+            cur.execute("""SELECT ru.usuario_id AS id, u.id_associacao FROM roles_usuario ru
+                           JOIN roles r ON r.id = ru.role_id JOIN usuarios u ON u.id = ru.usuario_id
+                           WHERE r.chave = 'gestor_associacao' AND u.id_associacao IS NOT NULL
+                             AND NOT EXISTS (SELECT 1 FROM roles_usuario x JOIN roles y ON y.id = x.role_id
+                                             WHERE x.usuario_id = ru.usuario_id
+                                               AND y.chave IN ('admin', 'gestor_federacao'))
+                           LIMIT 1""")
+            t_ass = cur.fetchone()
+            if t_ass:
+                assoc.id_associacao = t_ass["id_associacao"]
+                checar("associação: colega da mesma associação não é protegido",
+                       ur._alvo_protegido(cur, t_ass["id"]) is False)
+                assoc.id_associacao = -999
+                checar("associação: gestor de outra associação é protegido",
+                       ur._alvo_protegido(cur, t_ass["id"]) is True)
+            else:
+                print("  PULADO   sem gestor de associação para testar")
 
             adm = _Usuario(-1, {"admin"})
             ur.current_user = adm
@@ -337,13 +361,9 @@ def main():
             print("  PULADO   sem gestor com duas academias")
 
         # ---------------------------------------------------------- 4) verificar-email
-        anon = app.test_client()
-        r = anon.post("/precadastro/verificar-email", json={"email": "x@y.com"})
-        checar("verificar-email: anônimo não recebe resposta",
-               r.status_code != 200 or b"existe" not in r.data, f"{r.status_code}")
-        r = cli.post("/precadastro/verificar-email", json={"email": "ninguem@invalido.test"})
-        checar("verificar-email: equipe logada ainda usa", r.status_code == 200 and r.is_json,
-               str(r.status_code))
+        # A rota foi removida (respondia se um e-mail existe; ninguém a usava).
+        r = app.test_client().post("/precadastro/verificar-email", json={"email": "x@y.com"})
+        checar("verificar-email: rota removida", r.status_code in (404, 405), f"{r.status_code}")
     finally:
         mysql.connector.connect = _connect_real
 

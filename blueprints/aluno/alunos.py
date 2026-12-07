@@ -45,12 +45,16 @@ bp_alunos.before_request(somente_gestao_alunos())
 def _get_academias_ids():
     """Academias acessíveis. Regra única em utils/academias_usuario, com uma
     exceção daqui: no modo associação, o gestor de associação vê todas as
-    academias (lista global de alunos + filtro)."""
-    if session.get("modo_painel") == "associacao" and current_user.has_role("gestor_associacao"):
+    academias DA ASSOCIAÇÃO dele (lista de alunos + filtro), mesmo sem vínculo
+    com cada uma. Antes eram todas as do sistema, inclusive academias
+    independentes (outros clientes)."""
+    id_assoc = getattr(current_user, "id_associacao", None)
+    if (session.get("modo_painel") == "associacao" and current_user.has_role("gestor_associacao")
+            and id_assoc and not current_user.has_role("admin")):
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
         try:
-            cur.execute("SELECT id FROM academias ORDER BY nome")
+            cur.execute("SELECT id FROM academias WHERE id_associacao = %s ORDER BY nome", (id_assoc,))
             return [r["id"] for r in cur.fetchall()]
         finally:
             cur.close()
@@ -1588,7 +1592,7 @@ def ficha_aluno(aluno_id):
                   COALESCE(ma.ajuste_proporcional, 0) AS ajuste_proporcional,
                   COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                   COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                  COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia
+                  COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia
            FROM mensalidade_aluno ma
            LEFT JOIN mensalidades m ON m.id = ma.mensalidade_id
            WHERE ma.aluno_id = %s AND (ma.status IS NULL OR ma.status <> 'cancelado')
@@ -1622,7 +1626,7 @@ def ficha_aluno(aluno_id):
             _m["status"] = "atrasado" if (_vd and _vd < _hoje_status) else (_st or "pendente")
         # Desconto 'apenas em dia' + atrasada → perde o desconto (valor volta ao cheio).
         _aplicar_perda_desconto_atraso(_m, _hoje_status)
-        # Valor com multa (2%) + juros (0,033%/dia ≈ 1% ao mês) quando em atraso e
+        # Valor com multa (2%) + juros (0,0333%/dia ≈ 1% ao mês) quando em atraso e
         # o plano aplica encargos. O valor base fica em `valor` (o modal recalcula
         # pela data do pagamento); a exibição usa `valor_com_juros`.
         # O proporcional de mudança de vencimento paga dias À FRENTE; encargos de
