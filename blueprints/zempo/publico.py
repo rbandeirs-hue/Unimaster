@@ -455,11 +455,17 @@ def _validar(valores, cpf_digitos):
 
 
 def _salvar_foto(arquivo):
-    """Grava a foto em static/uploads e devolve o nome do arquivo."""
-    extensao = os.path.splitext(arquivo.filename)[1].lower()
-    if extensao not in (".jpg", ".jpeg", ".png", ".gif"):
-        extensao = ".jpg"
-    nome = f"zempo_form_{datetime.now().strftime('%Y%m%d%H%M%S%f')}{extensao}"
+    """Grava a foto em static/uploads e devolve o nome do arquivo (ou None).
+
+    O formulário é público e a pasta também: o conteúdo tem de ser imagem de
+    verdade (magic bytes), não só ter extensão de imagem.
+    """
+    from utils.upload_seguro import validar_upload, nome_seguro, UploadInvalido
+    try:
+        ext = validar_upload(arquivo, ["imagem"])
+    except UploadInvalido:
+        return None
+    nome = nome_seguro("zempo_form", ext)
     destino = os.path.join(current_app.root_path, "static", "uploads")
     os.makedirs(destino, exist_ok=True)
     arquivo.save(os.path.join(destino, nome))
@@ -473,7 +479,12 @@ def _salvar_foto_base64(data_url):
         binario = base64.b64decode(conteudo, validate=True)
     except (binascii.Error, ValueError):
         return None
-    nome = f"zempo_form_{datetime.now().strftime('%Y%m%d%H%M%S%f')}.jpg"
+    # Mesma regra do upload: só imagem de verdade, com tamanho razoável.
+    from utils.upload_seguro import _detectar_extensao_real, nome_seguro
+    ext = _detectar_extensao_real(binario[:32])
+    if ext not in ("jpg", "png", "webp", "gif") or len(binario) > 8 * 1024 * 1024:
+        return None
+    nome = nome_seguro("zempo_form", ext)
     destino = os.path.join(current_app.root_path, "static", "uploads")
     os.makedirs(destino, exist_ok=True)
     with open(os.path.join(destino, nome), "wb") as fh:

@@ -51,7 +51,7 @@
 
 <script>
 (function(){
-  var categorias = {{ categorias_json|safe }};
+  var categorias = {{ categorias_json|replace('<', '\\u003c')|safe }};  {# '<' escapado: um nome com </script> não fecha o bloco #}
   function atualizarCategorias(){
     var g = document.getElementById('genero').value;
     var idadeVal = document.getElementById('idade').value;

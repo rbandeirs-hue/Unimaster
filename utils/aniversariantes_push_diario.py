@@ -252,9 +252,17 @@ def executar_push_aniversariantes_do_dia(
 def validar_token_cron(token_param: Optional[str]) -> Tuple[bool, str]:
     import os
 
+    import hmac
+
     expected = (os.environ.get("CRON_PUSH_TOKEN") or "").strip()
     if not expected:
         return False, "CRON_PUSH_TOKEN não configurado no servidor"
-    if not token_param or token_param.strip() != expected:
+    # Prefira o cabeçalho X-Cron-Token: na URL o token fica gravado no access.log.
+    try:
+        from flask import request
+        token_param = request.headers.get("X-Cron-Token") or token_param
+    except Exception:
+        pass
+    if not token_param or not hmac.compare_digest(token_param.strip().encode(), expected.encode()):
         return False, "token inválido"
     return True, ""

@@ -63,6 +63,14 @@ def manifest():
 
 @bp_cronometro_tv.route("/tv/sessao", methods=["POST"])
 def sessao():
+    # Público e grava no banco a cada chamada: sem limite, um script enche a
+    # tabela de sessões. 60 por IP a cada 10 min sobra para várias TVs da mesma
+    # academia recarregando.
+    from utils import limite_tentativas as limite
+    _chave = f"tv:ip:{request.remote_addr or '?'}"
+    if limite.excedeu(_chave, 60, 10):
+        return jsonify({"erro": "Muitas conexões. Aguarde alguns minutos."}), 429
+    limite.registrar(_chave, 10)
     dados = request.get_json(silent=True) or {}
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)

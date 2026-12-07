@@ -30,7 +30,7 @@
 <style media="print">
   {# cabeçalho de cada folha (substitui o do navegador) #}
   @page { @top-left { content: "{{ (marca.nome or 'Unimaster')|replace('"', '')|replace('<', '')|replace('\\', '')|safe }}"; font: 7.5pt Inter, sans-serif; color: #666; }
-          @top-right { content: "Apostila · {{ atual.de|replace('"', '')|safe }} → {{ atual.para|replace('"', '')|safe }}"; font: 7.5pt Inter, sans-serif; color: #666; } }
+          @top-right { content: "Apostila · {{ atual.de|replace('"', '')|replace('<', '')|replace('\\', '')|safe }} → {{ atual.para|replace('"', '')|replace('<', '')|replace('\\', '')|safe }}"; font: 7.5pt Inter, sans-serif; color: #666; } }
 </style>
 <header class="exf-so-papel exf-apostila-cab">
   {% if marca.logo %}<img class="exf-apostila-cab__logo" src="{{ marca.logo }}" alt="Logo {{ marca.nome or '' }}">{% endif %}

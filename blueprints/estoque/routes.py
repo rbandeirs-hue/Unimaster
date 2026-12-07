@@ -44,7 +44,12 @@ def _salvar_imagem(arquivo):
     """
     if not arquivo or not arquivo.filename:
         return None
-    ext = os.path.splitext(arquivo.filename)[1].lower()
+    # Conteúdo conferido (magic bytes), não só a extensão: a pasta é pública.
+    from utils.upload_seguro import validar_upload, UploadInvalido
+    try:
+        ext = "." + validar_upload(arquivo, ["imagem"])
+    except UploadInvalido as e:
+        raise est.EstoqueErro(str(e))
     if ext not in EXTENSOES:
         raise est.EstoqueErro(
             "Formato de imagem não aceito. Use JPG, PNG, WEBP ou GIF.")
