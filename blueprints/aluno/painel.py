@@ -1024,7 +1024,7 @@ def _stats_painel_aluno(aluno):
 
 
 def _calcular_valor_com_juros_multas(ma, hoje=None):
-    """Calcula valor ajustado com multa (2% flat ao atrasar) e juros (0,033%/dia) quando atrasado.
+    """Calcula valor ajustado com multa (2% flat ao atrasar) e juros (0,0333%/dia) quando atrasado.
     Retorna (valor_total, valor_original, multa_val, juros_val). multa_val/juros_val são None quando não aplicável.
 
     Sábado, domingo e feriado nacional não contam como atraso: o vencimento anda
@@ -1055,8 +1055,10 @@ def _calcular_valor_com_juros_multas(ma, hoje=None):
     # Multa: 2% flat ao atrasar (não por mês)
     pct_multa = float(ma.get("percentual_multa_mes") or 2) / 100
     multa = round(valor * pct_multa, 2)
-    # Juros: 0,033% ao dia (contagem diária)
-    pct_juros_dia = float(ma.get("percentual_juros_dia") or 0.033) / 100
+    # Juros: 0,0333% ao dia (contagem diária), o que está em todos os planos.
+    # Só o vazio cai no padrão: plano com juros 0 fica sem juros.
+    _pj = ma.get("percentual_juros_dia")
+    pct_juros_dia = float(0.0333 if _pj is None else _pj) / 100
     juros = round(valor * pct_juros_dia * dias, 2)
     total = round(valor + multa + juros, 2)
     return total, round(valor, 2), multa, juros
@@ -1121,7 +1123,7 @@ def minhas_mensalidades(aluno):
                    m.nome as plano_nome, m.id_academia,
                    COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                    COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                   COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia
+                   COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia
             FROM mensalidade_aluno ma
             JOIN mensalidades m ON m.id = ma.mensalidade_id
             WHERE {where_clause}
@@ -1158,7 +1160,7 @@ def minhas_mensalidades(aluno):
                 r.setdefault("remover_juros", 0)
                 r.setdefault("aplicar_juros_multas", 0)
                 r.setdefault("percentual_multa_mes", 2)
-                r.setdefault("percentual_juros_dia", 0.033)
+                r.setdefault("percentual_juros_dia", 0.0333)
                 r.setdefault("status_pagamento", None)
                 r.setdefault("comprovante_url", None)
                 r.setdefault("valor_original", None)

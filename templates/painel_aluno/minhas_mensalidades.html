@@ -239,7 +239,7 @@
                                 {% else %}
                                 R$ {{ "%.2f"|format(m.valor_display or m.valor or 0) }}
                                 {% if m.tem_juros %}
-                                <br><small class="text-warning">Multa 2%: R$ {{ "%.2f"|format(m.multa_val or 0) }} · Juros 0,033%/dia: R$ {{ "%.2f"|format(m.juros_val or 0) }}</small>
+                                <br><small class="text-warning">Multa 2%: R$ {{ "%.2f"|format(m.multa_val or 0) }} · Juros 0,0333%/dia: R$ {{ "%.2f"|format(m.juros_val or 0) }}</small>
                                 {% endif %}
                                 {% endif %}
                             </td>

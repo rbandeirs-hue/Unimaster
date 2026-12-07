@@ -285,7 +285,7 @@ def minhas_mensalidades(aluno):
                    m.nome as plano_nome, m.id_academia,
                    COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                    COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                   COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia
+                   COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia
             FROM mensalidade_aluno ma
             JOIN mensalidades m ON m.id = ma.mensalidade_id
             WHERE {where_clause}
@@ -322,7 +322,7 @@ def minhas_mensalidades(aluno):
                 r.setdefault("remover_juros", 0)
                 r.setdefault("aplicar_juros_multas", 0)
                 r.setdefault("percentual_multa_mes", 2)
-                r.setdefault("percentual_juros_dia", 0.033)
+                r.setdefault("percentual_juros_dia", 0.0333)
                 r.setdefault("status_pagamento", None)
                 r.setdefault("comprovante_url", None)
                 r.setdefault("valor_original", None)

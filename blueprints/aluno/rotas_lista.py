@@ -688,7 +688,7 @@ def _montar_contexto_lista(so_aluno_id=None):
                     m.id_academia AS id_academia_plano,
                     COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                     COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                    COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia,
+                    COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia,
                     ma.data_pagamento,
                     ma.valor_pago,
                     ma.id_forma_pagamento,
@@ -717,7 +717,7 @@ def _montar_contexto_lista(so_aluno_id=None):
                     m.id_academia AS id_academia_plano,
                     COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                     COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                    COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia
+                    COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia
                 FROM mensalidade_aluno ma
                 LEFT JOIN mensalidades m ON m.id = ma.mensalidade_id
                 WHERE ma.aluno_id IN ({placeholders})

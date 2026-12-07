@@ -2769,7 +2769,7 @@ def mensalidades_alunos():
                    m.nome as plano_nome, m.id_academia, a.id as aluno_id, a.nome as aluno_nome, a.foto as aluno_foto,
                    COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                    COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                   COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia,
+                   COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia,
                    -- Cobrança sem turma gravada (gerada pelo contrato, por
                    -- exemplo) mostra a turma em que o aluno está na academia.
                    COALESCE(t.Nome, (
@@ -2820,7 +2820,7 @@ def mensalidades_alunos():
                 r.setdefault("remover_juros", 0)
                 r.setdefault("aplicar_juros_multas", 0)
                 r.setdefault("percentual_multa_mes", 2)
-                r.setdefault("percentual_juros_dia", 0.033)
+                r.setdefault("percentual_juros_dia", 0.0333)
                 r.setdefault("status_pagamento", None)
                 r.setdefault("comprovante_url", None)
                 r.setdefault("observacoes", None)
@@ -4468,7 +4468,7 @@ def _registrar_pagamento_e_receita(conn, cur, tipo, registro_id, id_academia, id
                    m.nome AS plano_nome, m.id_academia, a.id_academia AS aluno_id_academia, a.nome AS aluno_nome,
                    COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                    COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                   COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia
+                   COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia
             FROM mensalidade_aluno ma
             JOIN mensalidades m ON m.id = ma.mensalidade_id
             JOIN alunos a ON a.id = ma.aluno_id
@@ -5032,7 +5032,7 @@ def valor_mensalidade_na_data(registro_id):
                        m.id_academia, a.id_academia AS aluno_id_academia,
                        COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                        COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                       COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia
+                       COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia
                 FROM mensalidade_aluno ma
                 JOIN mensalidades m ON m.id = ma.mensalidade_id
                 JOIN alunos a ON a.id = ma.aluno_id
@@ -5113,7 +5113,7 @@ def _registrar_pagamento_mensalidade_partes(conn, cur, registro_id, id_academia,
                m.nome AS plano_nome, m.id_academia, a.id_academia AS aluno_id_academia, a.nome AS aluno_nome,
                COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-               COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia
+               COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia
         FROM mensalidade_aluno ma
         JOIN mensalidades m ON m.id = ma.mensalidade_id
         JOIN alunos a ON a.id = ma.aluno_id
@@ -5906,7 +5906,7 @@ def _plano_para_troca(cur, plano_id, ids_acad):
         f"""SELECT id, nome, valor, id_academia,
                    COALESCE(aplicar_juros_multas, 0) AS aplicar_juros_multas,
                    COALESCE(percentual_multa_mes, 2) AS percentual_multa_mes,
-                   COALESCE(percentual_juros_dia, 0.033) AS percentual_juros_dia
+                   COALESCE(percentual_juros_dia, 0.0333) AS percentual_juros_dia
             FROM mensalidades
             WHERE id = %s AND id_academia IN ({ph}) AND COALESCE(ativo, 1) = 1""",
         (plano_id,) + tuple(ids_acad),

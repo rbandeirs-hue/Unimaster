@@ -342,7 +342,7 @@
           <span class="fin-val">
             <span class="fin-val__final">{{ (m.valor_final or m.valor or 0)|brl }}</span>
             <span class="lst-sub">base {{ (m.valor_original or m.valor or 0)|brl }}</span>
-            <span class="lst-sub fin-val__juros">multa 2% {{ (m.multa_val or 0)|brl }} · juros 0,033%/dia {{ (m.juros_val or 0)|brl }}</span>
+            <span class="lst-sub fin-val__juros">multa 2% {{ (m.multa_val or 0)|brl }} · juros 0,0333%/dia {{ (m.juros_val or 0)|brl }}</span>
           </span>
           {% else %}
           <span class="fin-val"><span class="fin-val__final">{{ (m.valor or 0)|brl }}</span></span>

@@ -96,7 +96,7 @@ def _dados_pagamento_publico(origem, registro_id):
                           m.nome AS plano_nome,
                           COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                           COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                          COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia,
+                          COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia,
                           a.nome AS aluno_nome, a.id_academia,
                           ac.nome AS academia_nome, ac.whatsapp_numero, ac.telefone,
                           ac.cidade AS academia_cidade,
@@ -1574,7 +1574,7 @@ def mensalidades():
                       a.nome AS aluno_nome, g.faixa, fp.nome AS forma_nome,
                       COALESCE(m.aplicar_juros_multas, 0) AS aplicar_juros_multas,
                       COALESCE(m.percentual_multa_mes, 2) AS percentual_multa_mes,
-                      COALESCE(m.percentual_juros_dia, 0.033) AS percentual_juros_dia
+                      COALESCE(m.percentual_juros_dia, 0.0333) AS percentual_juros_dia
                FROM mensalidade_aluno ma
                JOIN alunos a ON a.id = ma.aluno_id
                JOIN mensalidades m ON m.id = ma.mensalidade_id
