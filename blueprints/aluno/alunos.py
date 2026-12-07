@@ -1597,10 +1597,27 @@ def ficha_aluno(aluno_id):
            LEFT JOIN mensalidades m ON m.id = ma.mensalidade_id
            WHERE ma.aluno_id = %s AND (ma.status IS NULL OR ma.status <> 'cancelado')
              AND m.id_academia = %s
-           ORDER BY (ma.data_vencimento > LAST_DAY(CURDATE())), ma.data_vencimento DESC
-           LIMIT 6""",
+           ORDER BY ma.data_vencimento""",
         (aluno_id, academia_ficha),
-    )
+    ) or []
+    # Ficha mostra as PRÓXIMAS em aberto (atrasadas primeiro, depois as que vêm,
+    # em ordem de vencimento) e as ÚLTIMAS já pagas/vencidas (mais recente
+    # primeiro). Antes era um corte de 6 por data decrescente: um pacote de 12
+    # meses empurrava o fim do pacote (12/2027) para o topo como se fosse o
+    # próximo, e o próximo de verdade sumia.
+    def _aberta(_m):
+        return (_m.get("status_pagamento") != "pago"
+                and (_m.get("status") or "pendente") != "pago")
+    _proximas = [m for m in mensalidades if _aberta(m)][:3]
+    _ids_prox = {m["id"] for m in _proximas}
+    _ultimas = [m for m in reversed(mensalidades)
+                if m["id"] not in _ids_prox
+                and (not _aberta(m) or (m.get("data_vencimento") and m["data_vencimento"] < date.today()))][:4]
+    for m in _proximas:
+        m["grupo"] = "proximas"
+    for m in _ultimas:
+        m["grupo"] = "ultimas"
+    mensalidades = _proximas + _ultimas
     # Status EFETIVO (determinístico), não o cru: uma pendente vencida vira
     # 'atrasado' aqui mesmo, sem depender de um job ter rodado antes. Sem isso a
     # ficha mostrava 'pendente' enquanto outras telas já mostravam 'atrasado'

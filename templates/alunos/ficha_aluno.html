@@ -193,6 +193,9 @@
     border-bottom: 1px solid var(--sh-line);
   }
   .fa-linha-item:last-child { border-bottom: 0; }
+  .fa-grupo { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+              color: var(--sh-ink-soft); padding: .8rem 0 .1rem; }
+  .fa-grupo:first-child { padding-top: .2rem; }
   .fa-item-titulo { font-size: .98rem; }
   .fa-item-sub { display: block; color: var(--sh-ink-soft); font-size: .86rem; margin-top: .1rem; }
   .fa-valor { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -525,6 +528,9 @@
         <div class="fa-bloco-corpo fa-rolagem">
           {% if mensalidades %}
             {% for m in mensalidades %}
+            {% if loop.first or m.grupo != loop.previtem.grupo %}
+            <div class="fa-grupo">{{ 'Próximos pagamentos' if m.grupo == 'proximas' else 'Últimos pagamentos' }}</div>
+            {% endif %}
             <div class="fa-linha-item">
               <div>
                 <span class="fa-item-titulo">{{ m.data_vencimento.strftime('%m/%Y') if m.data_vencimento else '—' }}</span>
@@ -673,6 +679,9 @@
     <div class="fa-bloco-corpo">
       {% if mensalidades %}
         {% for m in mensalidades %}
+        {% if loop.first or m.grupo != loop.previtem.grupo %}
+        <div class="fa-grupo">{{ 'Próximos pagamentos' if m.grupo == 'proximas' else 'Últimos pagamentos' }}</div>
+        {% endif %}
         <div class="fa-linha-item">
           <div>
             <span class="fa-item-titulo">Vencimento {{ m.data_vencimento.strftime('%d/%m/%Y') if m.data_vencimento else '—' }}</span>
