@@ -113,9 +113,11 @@ def main():
         print("  PULADO   sem cobrança familiar para testar")
 
     # 4) Vínculo de aluno: só quem administra a academia principal dele.
-    orig_user, orig_ids = alunos_bp.current_user, alunos_bp._get_academias_ids
-    alunos_bp.current_user = _Usuario({"gestor_academia"})
-    alunos_bp._get_academias_ids = lambda: [acad_a]
+    # _pode_gerir_vinculos mora em rotas_situacao.py: os nomes são trocados lá.
+    from blueprints.aluno import rotas_situacao as sit
+    orig_user, orig_ids = sit.current_user, sit._get_academias_ids
+    sit.current_user = _Usuario({"gestor_academia"})
+    sit._get_academias_ids = lambda: [acad_a]
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
@@ -127,7 +129,7 @@ def main():
             checar("vínculo: remover o vínculo com A é permitido a A",
                    alunos_bp._pode_gerir_vinculos(cur, aluno_b["id"], acad_a))
     finally:
-        alunos_bp.current_user, alunos_bp._get_academias_ids = orig_user, orig_ids
+        sit.current_user, sit._get_academias_ids = orig_user, orig_ids
         conn.close()
 
     # 5) Aluno de academia independente não pode ser vinculado a outra.
