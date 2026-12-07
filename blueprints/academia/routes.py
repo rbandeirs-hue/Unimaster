@@ -969,76 +969,10 @@ def aprovar_solicitacao_mensalidade(solicitacao_id):
         return jsonify({"ok": False, "msg": "Erro interno no servidor. Tente novamente."}), 500
 
 
-def _academias_ids_brutas():
-    """Todas as academias a que o usuário tem direito, sem considerar a trava.
-
-    Usada pela tela de escolha e por quem precisa do conjunto inteiro. No dia a
-    dia use `_get_academias_ids()`, que devolve só a academia da sessão.
-    """
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-    ids = []
-    try:
-        cur.execute("SELECT academia_id FROM usuarios_academias WHERE usuario_id = %s ORDER BY academia_id", (current_user.id,))
-        vinculadas = [r["academia_id"] for r in cur.fetchall()]
-        # Papel por academia (MM-14): nos modos de equipe, só as academias em
-        # que a pessoa tem o papel daquele modo — gestor numa e aluno noutra
-        # não escolhe a segunda no modo academia.
-        _modo = session.get("modo_painel") or ""
-        if vinculadas and _modo in ("academia", "professor"):
-            try:
-                from utils import acesso_academia as _acs
-                if _acs.tem_papel_por_academia(cur) and not _acs.escopo_amplo():
-                    _papeis = ("gestor_academia",) if _modo == "academia" else ("gestor_academia", "professor")
-                    _ph = ",".join(["%s"] * len(_papeis))
-                    cur.execute(
-                        f"""SELECT DISTINCT ua.academia_id FROM usuarios_academias ua
-                            JOIN roles_usuario ru ON ru.usuario_id = ua.usuario_id
-                                 AND ru.academia_id IN (0, ua.academia_id)
-                            JOIN roles r ON r.id = ru.role_id AND r.chave IN ({_ph})
-                            WHERE ua.usuario_id = %s ORDER BY ua.academia_id""",
-                        (*_papeis, current_user.id))
-                    vinculadas = [r["academia_id"] for r in cur.fetchall()]
-                    if not vinculadas:
-                        cur.close()
-                        conn.close()
-                        return []
-            except Exception:
-                pass
-        # Admin não é limitado pelo vínculo explícito: ter sido ligado a três
-        # academias não pode esconder as outras nove. Foi o que aconteceu ao
-        # cadastrar uma academia independente — ela ficava invisível para quem
-        # administra o sistema.
-        if vinculadas and not current_user.has_role("admin"):
-            cur.close()
-            conn.close()
-            return vinculadas
-        # Modo academia: gestor_academia/professor só veem academias de usuarios_academias (não id_academia)
-        # Admin fica de fora: ele costuma acumular o papel de gestor_academia,
-        # e esta trava o deixava sem academia nenhuma no modo academia.
-        if (session.get("modo_painel") == "academia"
-                and not current_user.has_role("admin")
-                and (current_user.has_role("gestor_academia") or current_user.has_role("professor"))):
-            cur.close()
-            conn.close()
-            return []
-        if current_user.has_role("admin"):
-            cur.execute("SELECT id FROM academias ORDER BY nome")
-            ids = [r["id"] for r in cur.fetchall()]
-        elif current_user.has_role("gestor_federacao"):
-            cur.execute(
-                "SELECT ac.id FROM academias ac JOIN associacoes ass ON ass.id = ac.id_associacao WHERE ass.id_federacao = %s ORDER BY ac.nome",
-                (getattr(current_user, "id_federacao", None),),
-            )
-            ids = [r["id"] for r in cur.fetchall()]
-        elif current_user.has_role("gestor_associacao"):
-            cur.execute("SELECT id FROM academias WHERE id_associacao = %s ORDER BY nome", (getattr(current_user, "id_associacao", None),))
-            ids = [r["id"] for r in cur.fetchall()]
-    except Exception:
-        pass
-    cur.close()
-    conn.close()
-    return ids
+# Regra única em utils/academias_usuario.py; os nomes antigos seguem valendo
+# (relatórios e testes importam daqui).
+from utils.academias_usuario import (  # noqa: E402
+    academias_ids as _get_academias_ids, academias_ids_brutas as _academias_ids_brutas)
 
 
 def _get_academia_filtro():
@@ -1123,23 +1057,6 @@ def filtrar_academias_da_sessao(academias):
     return filtradas or academias
 
 
-def _get_academias_ids():
-    """Academias válidas para esta sessão.
-
-    No modo academia, depois da escolha na entrada, é só a academia escolhida:
-    é isso que impede navegar (e gravar) em outra sem passar pela escolha. Nos
-    modos associação/federação continua o conjunto inteiro, que é o próprio
-    sentido daqueles painéis.
-    """
-    ids = _academias_ids_brutas()
-    if len(ids) <= 1:
-        return ids
-    if session.get("modo_painel") != "academia":
-        return ids
-    escolhida = session.get("academia_gerenciamento_id")
-    if escolhida and escolhida in ids:
-        return [escolhida]
-    return ids
 
 
 def _get_academia_gerenciamento():

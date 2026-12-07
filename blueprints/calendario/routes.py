@@ -244,8 +244,10 @@ def _pode_ver_nivel(nivel, nivel_id):
         conn.close()
 
 
-def _get_academias_ids():
-    """Retorna lista de IDs de academias que o usuário pode gerenciar."""
+def _academias_do_nivel():
+    """Academias do nível em foco no calendário (federação, associação,
+    academia ou a do aluno). Não é a regra de acesso geral
+    (utils/academias_usuario): aqui o aluno também entra."""
     if current_user.has_role('admin'):
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
@@ -259,7 +261,9 @@ def _get_academias_ids():
     if nivel == 'federacao':
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
-        cur.execute("SELECT id FROM academias WHERE id_federacao = %s", (nivel_id,))
+        # academias não tem id_federacao: a federação vem pela associação.
+        cur.execute("""SELECT ac.id FROM academias ac JOIN associacoes ass ON ass.id = ac.id_associacao
+                       WHERE ass.id_federacao = %s""", (nivel_id,))
         academias = cur.fetchall()
         cur.close()
         conn.close()
@@ -289,7 +293,7 @@ def _ctx_shell(nivel=None, nivel_id=None):
     else:
         academia_id = getattr(current_user, 'id_academia', None)
 
-    ids = _get_academias_ids() or []
+    ids = _academias_do_nivel() or []
     if academia_id and academia_id not in ids:
         ids = [academia_id] + ids
     if not ids:

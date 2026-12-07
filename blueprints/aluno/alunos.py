@@ -44,58 +44,20 @@ bp_alunos = Blueprint("alunos", __name__, url_prefix="/alunos")
 bp_alunos.before_request(somente_gestao_alunos())
 
 def _get_academias_ids():
-    """IDs de academias acessíveis (prioridade: usuarios_academias, alinhado ao gerenciamento)."""
-    try:
+    """Academias acessíveis. Regra única em utils/academias_usuario, com uma
+    exceção daqui: no modo associação, o gestor de associação vê todas as
+    academias (lista global de alunos + filtro)."""
+    if session.get("modo_painel") == "associacao" and current_user.has_role("gestor_associacao"):
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
-        # Modo painel Associação: gestor vê todas as academias (lista global de alunos + filtro)
-        if session.get("modo_painel") == "associacao" and current_user.has_role(
-            "gestor_associacao"
-        ):
+        try:
             cur.execute("SELECT id FROM academias ORDER BY nome")
-            ids = [r["id"] for r in cur.fetchall()]
+            return [r["id"] for r in cur.fetchall()]
+        finally:
             cur.close()
             conn.close()
-            return ids
-        cur.execute("SELECT academia_id FROM usuarios_academias WHERE usuario_id = %s ORDER BY academia_id", (current_user.id,))
-        vinculadas = [r["academia_id"] for r in cur.fetchall()]
-        # Admin não é limitado pelo vínculo explícito: ter sido ligado a três
-        # academias não pode esconder as outras nove. Foi o que aconteceu ao
-        # cadastrar uma academia independente — ela ficava invisível para quem
-        # administra o sistema.
-        if vinculadas and not current_user.has_role("admin"):
-            cur.close()
-            conn.close()
-            return vinculadas
-        # Modo academia: gestor_academia/professor só veem academias de usuarios_academias (não id_academia)
-        # Admin fica de fora: ele costuma acumular o papel de gestor_academia,
-        # e esta trava o deixava sem academia nenhuma no modo academia.
-        if (session.get("modo_painel") == "academia"
-                and not current_user.has_role("admin")
-                and (current_user.has_role("gestor_academia") or current_user.has_role("professor"))):
-            cur.close()
-            conn.close()
-            return []
-        ids = []
-        if current_user.has_role("admin"):
-            cur.execute("SELECT id FROM academias ORDER BY nome")
-            ids = [r["id"] for r in cur.fetchall()]
-        elif current_user.has_role("gestor_federacao"):
-            cur.execute(
-                "SELECT ac.id FROM academias ac JOIN associacoes ass ON ass.id = ac.id_associacao WHERE ass.id_federacao = %s ORDER BY ac.nome",
-                (getattr(current_user, "id_federacao", None),),
-            )
-            ids = [r["id"] for r in cur.fetchall()]
-        elif current_user.has_role("gestor_associacao"):
-            cur.execute("SELECT id FROM academias WHERE id_associacao = %s ORDER BY nome", (getattr(current_user, "id_associacao", None),))
-            ids = [r["id"] for r in cur.fetchall()]
-        else:
-            ids = []
-        cur.close()
-        conn.close()
-        return ids
-    except Exception:
-        return []
+    from utils.academias_usuario import academias_ids
+    return academias_ids()
 
 
 def _idade_anos_completa(data_nascimento):

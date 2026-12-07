@@ -124,10 +124,7 @@ def _foto_url(foto):
         return f"/static/uploads/{foto}"
 
 
-def _get_academias_ids():
-    from blueprints.academia.routes import _get_academias_ids as _g
-
-    return _g() or []
+from utils.academias_usuario import academias_ids as _get_academias_ids  # noqa: E402  (regra única)
 
 
 def _academias_ids_toda_associacao():
