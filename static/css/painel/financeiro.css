@@ -122,6 +122,7 @@
 .fin-mes:last-child { border-right: 0; }
 .fin-mes:hover { background: #f4f2ee; color: var(--sh-ink); }
 .fin-mes.is-atual { background: var(--sh-ink); color: #fff; font-weight: 600; }
+.fin-dica { display: block; font-size: .78rem; color: var(--sh-ink-soft); margin-top: .2rem; }
 
 /* --------------------------------------------------- valores em dinheiro */
 .fin-valor { font-variant-numeric: tabular-nums; white-space: nowrap; }

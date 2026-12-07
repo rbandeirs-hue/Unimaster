@@ -785,8 +785,11 @@ def cobrancas():
     ctx.update(
         ativo="cobrancas", ano=ano, mes=mes,
         mes_chave=f"{ano:04d}-{mes:02d}", mes_label=fmt_mes(ano, mes),
-        meses=_meses_disponiveis(date.today().year, date.today().month + 1
-                                 if date.today().month < 12 else 12, 3),
+        # Próximo mês + atual + 2 anteriores. Antes o "+1" travava em 12 e, em
+        # dezembro, janeiro do ano seguinte não aparecia. Qualquer outro mês
+        # entra pelo seletor de mês da tela.
+        meses=_meses_disponiveis(*((date.today().year + 1, 1) if date.today().month == 12
+                                   else (date.today().year, date.today().month + 1)), 4),
         lista=lista, filtro=filtro, total=total,
         n_cobrancas=len(do_mes),
         n_pagas=sum(1 for r in do_mes if r["rotulo"] == "Paga"),
@@ -819,8 +822,6 @@ def cobrancas_gerar():
     # O dia é digitado (1 a 31) e encaixado no mês: quem cobra no dia 30 não
     # perdia só fevereiro, perdia sempre — o limite de 28 valia o ano inteiro.
     import calendar as _calendario
-    dia_venc = request.form.get("dia_vencimento", type=int) or 10
-    dia_venc = min(max(dia_venc, 1), _calendario.monthrange(ano, mes)[1])
     observacao = (request.form.get("observacao") or "").strip() or None
 
     if not alunos_ids:
@@ -834,7 +835,22 @@ def cobrancas_gerar():
         flash("Selecione o plano que será cobrado.", "warning")
         return _volta("financeiro_painel.cobrancas", academia_id, mes=f"{ano:04d}-{mes:02d}")
 
-    vencimento = date(ano, mes, dia_venc)
+    # "Gerar até": repete a cobrança do mês escolhido até o mês final, no
+    # mesmo dia (encaixado em cada mês). No máximo 24 meses de uma vez.
+    dia_pedido = request.form.get("dia_vencimento", type=int) or 10
+    competencias = [(ano, mes)]
+    ate = (request.form.get("ate_mes") or "").strip()
+    if len(ate) == 7 and ate[4] == "-":
+        try:
+            a_fim, m_fim = int(ate[:4]), int(ate[5:7])
+        except ValueError:
+            a_fim, m_fim = ano, mes
+        a, m = ano, mes
+        while (a, m) < (a_fim, m_fim) and len(competencias) < 24:
+            m += 1
+            if m == 13:
+                a, m = a + 1, 1
+            competencias.append((a, m))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -855,7 +871,9 @@ def cobrancas_gerar():
 
         valor_original = Decimal(str(plano.get("valor") or 0))
 
-        for aluno_id in alunos_ids:
+        for (ano_c, mes_c), aluno_id in ((c, al) for c in competencias for al in alunos_ids):
+            vencimento = date(ano_c, mes_c,
+                              min(max(dia_pedido, 1), _calendario.monthrange(ano_c, mes_c)[1]))
             # O desconto escolhido no formulário vale para todos; sem ele, cada
             # aluno ainda pode ter desconto próprio por vínculo (aluno_desconto)
             # — era o que fazia a cobrança sair com o valor cheio.
@@ -876,7 +894,7 @@ def cobrancas_gerar():
                      AND YEAR(ma.data_vencimento)=%s AND MONTH(ma.data_vencimento)=%s
                      AND NOT EXISTS (SELECT 1 FROM aula_particular_cobranca apc
                                      WHERE apc.mensalidade_aluno_id = ma.id)""",
-                (aluno_id, ano, mes),
+                (aluno_id, ano_c, mes_c),
             )
             if cur.fetchone():
                 continue
@@ -890,10 +908,12 @@ def cobrancas_gerar():
             )
             criadas += 1
         conn.commit()
+        periodo = (fmt_mes(ano, mes) if len(competencias) == 1
+                   else f"{fmt_mes(ano, mes)} a {fmt_mes(*competencias[-1])}")
         if criadas:
-            flash(f"{criadas} cobrança(s) gerada(s) para {fmt_mes(ano, mes)}.", "success")
+            flash(f"{criadas} cobrança(s) gerada(s) para {periodo}.", "success")
         else:
-            flash("Nenhuma cobrança nova — os alunos selecionados já tinham cobrança no mês.", "warning")
+            flash(f"Nenhuma cobrança nova — os alunos selecionados já tinham cobrança em {periodo}.", "warning")
     except Exception as e:
         conn.rollback()
         current_app.logger.error(f"Painel financeiro — gerar cobranças: {e}", exc_info=True)

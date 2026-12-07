@@ -86,6 +86,12 @@
       {% endfor %}
     </div>
   </div>
+  {# Qualquer outro mês (ex.: os de 2027 para gerar o ano todo). #}
+  <label class="lst-campo" style="flex:0 1 auto">
+    <span class="lst-campo__rotulo">Outro mês</span>
+    <input type="month" name="mes" value="{{ mes_chave }}" onchange="this.form.submit()" aria-label="Escolher o mês">
+  </label>
+  {% if academia_id %}<input type="hidden" name="academia_id" value="{{ academia_id }}">{% endif %}
 </form>
 
 <section class="lst-quadro">
@@ -147,8 +153,16 @@
     </label>
 
     <label class="lst-campo">
-      <span class="lst-campo__rotulo">Vencimento</span>
+      <span class="lst-campo__rotulo">Dia do vencimento</span>
       <input name="dia_vencimento" type="number" min="1" max="31" value="10">
+    </label>
+
+    {# Gera a mesma cobrança de {{ mes_label }} até o mês escolhido (até 24
+       meses). Quem já tem cobrança num dos meses fica de fora só daquele mês. #}
+    <label class="lst-campo">
+      <span class="lst-campo__rotulo">Repetir até (opcional)</span>
+      <input name="ate_mes" id="finAteMes" type="month" min="{{ mes_chave }}" aria-describedby="finAteDica">
+      <span class="fin-dica" id="finAteDica">Vazio = só {{ mes_label }}</span>
     </label>
 
     <label class="lst-campo fin-gerar-larga">
@@ -321,12 +335,26 @@
 
   function marcados() { return form.querySelectorAll('input[name="aluno_id"]:checked'); }
 
+  // Meses do intervalo "Repetir até" (1 quando vazio), limitado a 24 como no servidor.
+  var ateMes = document.getElementById('finAteMes');
+  var dica = document.getElementById('finAteDica');
+  var inicio = {{ mes_chave|tojson }};
+  function qtdMeses() {
+    if (!ateMes || !ateMes.value || ateMes.value < inicio) return 1;
+    var a0 = +inicio.slice(0, 4), m0 = +inicio.slice(5, 7);
+    var a1 = +ateMes.value.slice(0, 4), m1 = +ateMes.value.slice(5, 7);
+    return Math.min(24, (a1 - a0) * 12 + (m1 - m0) + 1);
+  }
+
   function atualizar() {
     var n = marcados().length;
     btn.disabled = n === 0 || !plano.value;
     caixa.hidden = n === 0;
     elN.textContent = n + (n === 1 ? ' aluno selecionado' : ' alunos selecionados');
-    elTotal.textContent = moeda(n * valorUnitario());
+    var q = qtdMeses();
+    elTotal.textContent = moeda(n * q * valorUnitario()) + (q > 1 ? ' (' + q + ' meses)' : '');
+    if (dica) dica.textContent = q > 1 ? q + ' meses, de ' + {{ mes_label|tojson }} + ' em diante' : 'Vazio = só ' + {{ mes_label|tojson }};
+    btn.innerHTML = '<i class="bi bi-lightning-charge"></i> ' + (q > 1 ? 'Gerar cobranças de ' + q + ' meses' : 'Gerar cobranças');
     form.querySelectorAll('.fin-aluno-item').forEach(function (item) {
       item.classList.toggle('is-sel', item.querySelector('input').checked);
     });
