@@ -25,6 +25,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app import app                                   # noqa: E402
+from tests._espelho import espelhar  # noqa: E402
 from config import get_db_connection                  # noqa: E402
 from blueprints.exame_faixa import routes as exr      # noqa: E402
 
@@ -97,25 +98,25 @@ class _Espioes:
         for nome in ("get_db_connection", "render_template", "_garantir_adesao", "_criar_inscricao"):
             self._orig[nome] = getattr(exr, nome)
         orig_conn = self._orig["get_db_connection"]
-        exr.get_db_connection = lambda: _ConexaoSemGravar(orig_conn())
+        espelhar(exr, "get_db_connection", lambda: _ConexaoSemGravar(orig_conn()))
 
         def render(tpl, **ctx):
             self.render.append((tpl, ctx))
             return "ok"
 
-        exr.render_template = render
-        exr._garantir_adesao = lambda cur, ev_id, ac_id: self.adesoes.append((ev_id, ac_id))
+        espelhar(exr, "render_template", render)
+        espelhar(exr, "_garantir_adesao", lambda cur, ev_id, ac_id: self.adesoes.append((ev_id, ac_id)))
 
         def criar(cur, ev, aluno, sit, extra=None):
             self.inscricoes.append(aluno["id"])
             return 0, None
 
-        exr._criar_inscricao = criar
+        espelhar(exr, "_criar_inscricao", criar)
         return self
 
     def __exit__(self, *exc):
         for nome, f in self._orig.items():
-            setattr(exr, nome, f)
+            espelhar(exr, nome, f)
 
 
 # ---------------------------------------------------------------- escopo
@@ -145,8 +146,8 @@ def testar_escopo_regra():
             chamadas.append(1)
             return [acs["a"]]
 
-        exr.academias_ids = espiao
-        exr.current_user = _U("gestor_academia")
+        espelhar(exr, "academias_ids", espiao)
+        espelhar(exr, "current_user", _U("gestor_academia"))
         with app.test_request_context(f"/exame-faixa/alunos?academia_id={acs['b']}"):
             from flask import session
             session["modo_painel"] = "academia"
@@ -162,11 +163,11 @@ def testar_escopo_regra():
                esc and [a["id"] for a in esc["academias"]] == [acs["a"]],
                esc and [a["id"] for a in esc["academias"]])
     finally:
-        exr.current_user = orig_user
+        espelhar(exr, "current_user", orig_user)
         if orig_ids is None:
             del exr.academias_ids
         else:
-            exr.academias_ids = orig_ids
+            espelhar(exr, "academias_ids", orig_ids)
         conn.close()
 
 
@@ -253,7 +254,7 @@ def testar_inscrever():
             c = _cliente(alvo["id"], "academia")
             url = "/exame-faixa/evento/0/inscrever"
 
-            exr._evento = lambda cur, eid: evento(-12345)
+            espelhar(exr, "_evento", lambda cur, eid: evento(-12345))
             r = c.get(url)
             checar("exame de outra associação não abre para o aluno",
                    r.status_code == 302 and "outra associação" in _flashes(c), r.status_code)
@@ -266,14 +267,14 @@ def testar_inscrever():
             # Exame de outra academia (regra que já existia).
             outra = _um("SELECT id FROM academias WHERE id <> %s ORDER BY id LIMIT 1",
                         (alvo["id_academia"],))
-            exr._evento = lambda cur, eid: evento(alvo["id_associacao"], dono=outra["id"])
+            espelhar(exr, "_evento", lambda cur, eid: evento(alvo["id_associacao"], dono=outra["id"]))
             r = c.get(url)
             checar("exame de outra academia não abre",
                    r.status_code == 302 and "outra academia" in _flashes(c), r.status_code)
 
             # Exame da própria associação continua abrindo — e só com o próprio
             # cadastro, mesmo pedindo o aluno_id de um colega.
-            exr._evento = lambda cur, eid: evento(alvo["id_associacao"])
+            espelhar(exr, "_evento", lambda cur, eid: evento(alvo["id_associacao"]))
             esp.render.clear()
             r = c.get(f"{url}?aluno_id={alvo['colega_id']}")
             fl = _flashes(c)
@@ -284,7 +285,7 @@ def testar_inscrever():
                    ctx is not None and ctx["aluno"]["id"] == alvo["aluno_id"],
                    ctx and ctx["aluno"]["id"])
     finally:
-        exr._evento = orig_evento
+        espelhar(exr, "_evento", orig_evento)
 
 
 def main():
