@@ -331,7 +331,10 @@ def testar_financeiro():
             print(f"  (sem dados para {nome})")
             continue
         gravacoes, (msgs, flash) = [], _flashes()
-        with _trocar(fin_routes, current_user=_Usuario({"gestor_academia"}), flash=flash,
+        # A rota pode morar num módulo irmão de routes.py (mesmo blueprint):
+        # os nomes são trocados lá.
+        modulo = sys.modules[getattr(fin_routes, nome).__module__]
+        with _trocar(modulo, current_user=_Usuario({"gestor_academia"}), flash=flash,
                      _get_academia_id=lambda: None,
                      get_db_connection=lambda: _ConnSoLeitura(gravacoes)), \
                 app.test_request_context("/x", method=metodo):

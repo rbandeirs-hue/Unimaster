@@ -28,7 +28,8 @@ if str(ROOT) not in sys.path:
 
 from app import app                                      # noqa: E402
 from config import get_db_connection                     # noqa: E402
-from blueprints.financeiro import routes as fin          # noqa: E402
+# Os webhooks moram em rotas_gateways.py: é lá que os espiões entram.
+from blueprints.financeiro import rotas_gateways as fin  # noqa: E402
 
 # Id que não existe: mesmo se a trava falhasse, não há o que baixar.
 REF = "mensalidade-999999"
