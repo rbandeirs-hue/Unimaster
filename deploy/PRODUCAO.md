@@ -45,7 +45,7 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 **Só HTTP / teste local** (sem TLS): `deploy/nginx-unimaster.conf`.  
-Obter certificado pela primeira vez: `deploy/nginx-http-acme.conf` e `COMO_ACEITAR_CERTIFICADO.md` / `CONFIGURAR_SSL.md`.
+Obter certificado pela primeira vez: `deploy/nginx-http-acme.conf` e `docs/historico/COMO_ACEITAR_CERTIFICADO.md` / `docs/historico/CONFIGURAR_SSL.md`.
 
 ## 4. Desenvolvimento local (opcional)
 
