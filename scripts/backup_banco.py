@@ -13,7 +13,15 @@ As credenciais vêm do .env do projeto (as mesmas do sistema). Um dump que sai
 vazio ou com erro não apaga os antigos — a limpeza só roda depois de um
 backup bom.
 
-Uso:  python3 scripts/backup_banco.py [--uploads]   (--uploads força o dos arquivos)
+Cópia externa (Google Drive): depois do backup local, o que está em DESTINO é
+copiado com o rclone para o remoto REMOTO_EXTERNO (criptografado; ver
+deploy/BACKUP_GOOGLE_DRIVE.md). É cópia, não espelho: se a pasta local sumir, o
+Drive não é apagado junto. No Drive o banco fica 90 dias e os arquivos 35.
+Sem o remoto configurado, o passo é pulado e só o backup local acontece.
+
+Uso:  python3 scripts/backup_banco.py [--uploads] [--so-externo]
+      --uploads     força o backup dos arquivos enviados
+      --so-externo  só envia ao Drive o que já está na pasta local
 """
 import gzip
 import os
@@ -32,6 +40,10 @@ LOG = Path("/var/log/unimaster/backup.log")
 DIAS_BANCO = 30
 COPIAS_UPLOADS = 2
 TAMANHO_MINIMO = 50_000   # um dump do banco real tem centenas de KB
+REMOTO_EXTERNO = "gdrive-cripto:"   # rclone crypt sobre gdrive:Unimaster-backup
+RCLONE_CONF = "/root/.config/rclone/rclone.conf"
+DIAS_EXTERNO_BANCO = 90
+DIAS_EXTERNO_UPLOADS = 35
 
 
 def registrar(msg):
@@ -96,16 +108,46 @@ def limpar():
         registrar(f"removido (guarda {COPIAS_UPLOADS}): {f.name}")
 
 
+def _rclone(*args, timeout=3600):
+    return subprocess.run(["rclone", "--config", RCLONE_CONF, *args],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+
+
+def enviar_externo():
+    """Copia a pasta local para o Google Drive. Devolve False se falhou."""
+    remoto = REMOTO_EXTERNO.rstrip(":")
+    try:
+        r = _rclone("listremotes", timeout=60)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        registrar("externo: rclone não instalado — só backup local")
+        return True
+    if REMOTO_EXTERNO not in r.stdout.decode(errors="ignore").split():
+        registrar(f"externo: remoto {remoto} não configurado — só backup local")
+        return True
+    p = _rclone("copy", str(DESTINO), REMOTO_EXTERNO, "--include", "*.gz",
+                "--transfers", "2", "--retries", "5", "--low-level-retries", "20")
+    if p.returncode != 0:
+        registrar(f"ERRO externo: envio ao Drive falhou: {p.stderr.decode(errors='ignore')[-400:]}")
+        return False
+    for padrao, dias in (("banco_*", DIAS_EXTERNO_BANCO), ("uploads_*", DIAS_EXTERNO_UPLOADS)):
+        _rclone("delete", REMOTO_EXTERNO, "--include", padrao, "--min-age", f"{dias}d", timeout=600)
+    registrar("externo ok: cópia no Google Drive atualizada")
+    return True
+
+
 def main():
     DESTINO.mkdir(parents=True, exist_ok=True)
     os.chmod(DESTINO, 0o700)
-    try:
-        backup_banco()
-        if "--uploads" in sys.argv or datetime.now().weekday() == 6:
-            backup_uploads()
-        limpar()
-    except Exception as e:
-        registrar(f"ERRO no backup: {e}")
+    if "--so-externo" not in sys.argv:
+        try:
+            backup_banco()
+            if "--uploads" in sys.argv or datetime.now().weekday() == 6:
+                backup_uploads()
+            limpar()
+        except Exception as e:
+            registrar(f"ERRO no backup: {e}")
+            sys.exit(1)
+    if not enviar_externo():
         sys.exit(1)
 
 
