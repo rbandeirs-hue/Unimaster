@@ -26,7 +26,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DESTINO = Path("/var/backups/unimaster/auto")
-LOG = ROOT / "logs" / "backup.log"
+# Fora de logs/ do app: essa pasta é do www-data, e um job de root gravando
+# nela seguiria um link plantado ali para qualquer arquivo do sistema.
+LOG = Path("/var/log/unimaster/backup.log")
 DIAS_BANCO = 30
 COPIAS_UPLOADS = 2
 TAMANHO_MINIMO = 50_000   # um dump do banco real tem centenas de KB
@@ -36,6 +38,7 @@ def registrar(msg):
     linha = f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}"
     print(linha)
     try:
+        LOG.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
         with LOG.open("a", encoding="utf-8") as f:
             f.write(linha + "\n")
     except OSError:

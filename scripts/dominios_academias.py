@@ -47,8 +47,10 @@ CERTBOT = "/opt/certbot-venv/bin/certbot"  # o /usr/bin/certbot do sistema está
 WEBROOT = "/var/www/html"
 DISPONIVEIS = Path("/etc/nginx/sites-available")
 HABILITADOS = Path(dom.PASTA_NGINX)
-LOG = ROOT / "logs" / "dominios_academias.log"
-ESTADO = ROOT / "logs" / "dominios_academias.json"
+# Fora de logs/ do app: essa pasta é do www-data, e um job de root gravando
+# nela seguiria um link plantado ali para qualquer arquivo do sistema.
+LOG = Path("/var/log/unimaster/dominios_academias.log")
+ESTADO = Path("/var/log/unimaster/dominios_academias.json")
 # Entre duas tentativas de certificado para o mesmo domínio. O Let's Encrypt
 # bloqueia o host depois de 5 falhas em uma hora.
 ESPERA_CERTIFICADO = 30 * 60

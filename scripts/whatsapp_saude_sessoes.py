@@ -32,7 +32,9 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1] / "whatsapp-service"
 AUTH = RAIZ / "auth"
-LOG = Path(__file__).resolve().parents[1] / "logs" / "whatsapp_saude.log"
+# Fora de logs/ do app: essa pasta é do www-data, e um job de root gravando
+# nela seguiria um link plantado ali para qualquer arquivo do sistema.
+LOG = Path("/var/log/unimaster/whatsapp_saude.log")
 SERVICO = "unimaster-whatsapp"
 
 # Erros de decifrar com os aparelhos da própria academia, em 24h, a partir dos
