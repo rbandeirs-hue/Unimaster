@@ -3811,6 +3811,11 @@ def _toggle_adesao(evento_id, aderiu):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
+        # academia_id vem do form: sem isso, qualquer logado aderia/desaderia
+        # outra academia ao evento.
+        if not _pode_operar_inscricoes(cur, evento_id, academia_id):
+            flash("Acesso negado.", "danger")
+            return redirect(url_for("eventos_competicoes.lista"))
         cur.execute("SELECT id, data_fim FROM eventos_competicoes WHERE id = %s", (evento_id,))
         ev = cur.fetchone()
         if not ev:
@@ -3928,6 +3933,11 @@ def enviar_inscricoes(evento_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
+        # academia_id vem do form: sem isso, qualquer logado marcava como
+        # enviadas as inscrições de outra academia.
+        if not _pode_operar_inscricoes(cur, evento_id, academia_id):
+            flash("Acesso negado.", "danger")
+            return redirect(url_for("eventos_competicoes.lista"))
         cur.execute("SELECT id, data_fim, id_formulario FROM eventos_competicoes WHERE id = %s", (evento_id,))
         ev = cur.fetchone()
         if not ev or _evento_encerrado(ev):
@@ -4186,6 +4196,13 @@ def editar_inscricao(evento_id, inscricao_id):
 
         if not academia_id:
             flash("Academia não informada.", "danger")
+            return _redirect_apos_falha_edicao_inscricao(evento_id, None, origem)
+
+        # Vale para todos os papéis (antes só gestor/professor no modo academia
+        # eram conferidos): um gestor de outra associação editava inscrições de
+        # academias que não são dele.
+        if not _pode_operar_inscricoes(cur, evento_id, academia_id):
+            flash("Acesso negado.", "danger")
             return _redirect_apos_falha_edicao_inscricao(evento_id, None, origem)
 
         # Verificar inscricao
@@ -4619,6 +4636,11 @@ def incluir_avulso(evento_id):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
+        # academia_id vem da URL/form: sem isso, qualquer logado listava os
+        # alunos de outra academia e inscrevia atletas em nome dela.
+        if not _pode_operar_inscricoes(cur, evento_id, academia_id):
+            flash("Acesso negado.", "danger")
+            return redirect(url_for("eventos_competicoes.lista"))
         cur.execute("""
             SELECT ec.id, ec.nome, ec.data_fim, ec.id_formulario, ec.tipo
             FROM eventos_competicoes ec
@@ -4766,9 +4788,12 @@ def inscrever(evento_id):
         # Aluno ou responsável: verificar permissão
         alunos_permitidos = []
         if current_user.has_role("aluno"):
-            # Inscrição só pela academia principal do aluno.
-            cur.execute("SELECT a.id FROM alunos a WHERE a.id = %s AND a.id_academia = %s",
-                        (aluno_id or 0, academia_id))
+            # Inscrição só pela academia principal do aluno, e só do próprio
+            # cadastro: sem o usuario_id, um aluno inscrevia qualquer colega
+            # (aluno_id da URL) e via os dados pessoais dele no formulário.
+            cur.execute("SELECT a.id FROM alunos a WHERE a.id = %s AND a.id_academia = %s"
+                        " AND a.usuario_id = %s",
+                        (aluno_id or 0, academia_id, current_user.id))
             if cur.fetchone():
                 alunos_permitidos = [aluno_id]
         elif current_user.has_role("responsavel"):

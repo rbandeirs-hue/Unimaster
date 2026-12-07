@@ -5,6 +5,11 @@ Cenários que existiam:
     os dados pessoais (dados_form) e o token público de inscrição da academia B;
     cancelar-inscricao, locais-inscricao e gerar-link-inscricao aceitavam o
     academia_id do form sem conferir.
+  * aderir/desaderir, enviar-inscricoes, incluir-avulso e editar-inscricao
+    também aceitavam o academia_id sem conferir (editar só conferia gestor/
+    professor no modo academia; um gestor de outra associação passava).
+  * /inscrever?aluno_id= deixava um aluno inscrever (e ver os dados de) um
+    colega da mesma academia.
   * No calendário, o aluno (que cai no nível da academia dele) criava, cancelava
     e aprovava eventos; /calendario/visualizar?nivel=&nivel_id= abria o
     calendário de qualquer academia/associação.
@@ -133,6 +138,151 @@ def testar_inscricoes(aluno, gestor, alvo):
         c = _cliente(admin["id"], "admin")
         r = c.get(url)
         checar("admin abre inscritos de qualquer academia", r.status_code == 200, r.status_code)
+
+
+class _ConexaoSemGravar:
+    """Conexão que nunca grava: commit vira rollback (rede de segurança)."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def commit(self):
+        self._conn.rollback()
+
+    def close(self):
+        try:
+            self._conn.rollback()
+        finally:
+            self._conn.close()
+
+    def __getattr__(self, nome):
+        return getattr(self._conn, nome)
+
+
+def testar_rotas_consultam_trava(alvo):
+    """Toda rota que recebe academia_id consulta _pode_operar_inscricoes.
+
+    Espião no lugar da trava, devolvendo False; o usuário é admin para que
+    nenhum outro filtro de papel se adiante. Ids de evento/inscrição = 0.
+    """
+    print("\nRotas de inscrição consultam a trava de academia\n")
+    admin = _um("""SELECT ru.usuario_id AS id FROM roles_usuario ru JOIN roles r ON r.id = ru.role_id
+                   WHERE LOWER(r.nome) IN ('administrador', 'admin') LIMIT 1""")
+    if not admin:
+        print("  (sem admin para testar)")
+        return
+    acad = (alvo or {}).get("academia_id") or 1
+    chamadas = []
+    orig = ev._pode_operar_inscricoes
+
+    def espiao(cur, evento_id, academia_id):
+        chamadas.append((evento_id, academia_id))
+        return False
+
+    ev._pode_operar_inscricoes = espiao
+    try:
+        c = _cliente(admin["id"], "associacao")
+        casos = (("aderir", "post", "/eventos-competicoes/aderir/0"),
+                 ("desaderir", "post", "/eventos-competicoes/desaderir/0"),
+                 ("enviar-inscricoes", "post", "/eventos-competicoes/0/enviar-inscricoes"),
+                 ("incluir-avulso (GET)", "get", f"/eventos-competicoes/0/incluir-avulso?academia_id={acad}"),
+                 ("incluir-avulso (POST)", "post", "/eventos-competicoes/0/incluir-avulso"),
+                 ("editar-inscricao", "post", "/eventos-competicoes/0/editar-inscricao/0"))
+        for nome, metodo, url in casos:
+            chamadas.clear()
+            if metodo == "post":
+                r = c.post(url, data={"academia_id": acad})
+            else:
+                r = c.get(url)
+            checar(f"{nome} nega quando a trava nega",
+                   r.status_code == 302 and "Acesso negado" in _flashes(c)
+                   and (0, acad) in chamadas, f"{r.status_code} {chamadas}")
+    finally:
+        ev._pode_operar_inscricoes = orig
+
+
+def testar_inscricoes_outras_rotas(aluno, gestor, alvo):
+    print("\nAdesão, envio, avulso e edição (academia_id do form)\n")
+    if not alvo:
+        print("  (sem adesão de outra academia para testar)")
+        return
+    acad_b = alvo["academia_id"]
+    rotas = (("aderir", "aderir/0"), ("desaderir", "desaderir/0"),
+             ("enviar-inscricoes", "0/enviar-inscricoes"),
+             ("incluir-avulso", "0/incluir-avulso"),
+             ("editar-inscricao", "0/editar-inscricao/0"))
+    for quem, uid in (("aluno em modo academia", aluno["id"]),
+                      ("gestor de outra academia", gestor["id"])):
+        c = _cliente(uid, "academia")
+        for nome, rota in rotas:
+            r = c.post(f"/eventos-competicoes/{rota}", data={"academia_id": acad_b})
+            checar(f"{nome} da academia B negado ao {quem}",
+                   r.status_code == 302 and "Acesso negado" in _flashes(c), r.status_code)
+
+
+def testar_inscrever_colega():
+    """Aluno não inscreve (nem abre o formulário de) outro aluno da academia.
+
+    Não há evento aberto garantido no banco: usa uma adesão real da academia do
+    aluno e finge que o evento está aberto e não é exame de faixa. A conexão da
+    rota troca commit por rollback, então nada é gravado.
+    """
+    print("\nInscrição do aluno (aluno_id da URL)\n")
+    alvo = _um("""SELECT u.id, a.id AS aluno_id, a.id_academia, MIN(ea.evento_id) AS evento_id,
+                         (SELECT b.id FROM alunos b WHERE b.id_academia = a.id_academia
+                            AND b.id <> a.id AND (b.usuario_id IS NULL OR b.usuario_id <> u.id)
+                          ORDER BY b.id LIMIT 1) AS colega_id
+                  FROM usuarios u
+                  JOIN alunos a ON a.usuario_id = u.id
+                  JOIN eventos_competicoes_adesao ea ON ea.academia_id = a.id_academia AND ea.aderiu = 1
+                  WHERE NOT EXISTS (SELECT 1 FROM roles_usuario ru JOIN roles r ON r.id = ru.role_id
+                                    WHERE ru.usuario_id = u.id AND LOWER(r.nome) <> 'aluno')
+                  GROUP BY u.id, a.id
+                  HAVING colega_id IS NOT NULL
+                  ORDER BY u.id LIMIT 1""")
+    if not alvo:
+        print("  (sem aluno com colega e adesão para testar)")
+        return
+    ev_id, acad = alvo["evento_id"], alvo["id_academia"]
+    orig = (ev.get_db_connection, ev._marcar_exames_faixa, ev._evento_encerrado)
+    ev.get_db_connection = lambda: _ConexaoSemGravar(orig[0]())
+    ev._marcar_exames_faixa = lambda cur, evs: [dict(e, exame_faixa=False) for e in evs]
+    ev._evento_encerrado = lambda e: False
+    try:
+        # Modo academia: no modo aluno, a cobrança de cadastro completo (app.py)
+        # desvia antes da rota quando o cadastro do aluno está pendente.
+        c = _cliente(alvo["id"], "academia")
+        base = f"/eventos-competicoes/{ev_id}/inscrever"
+        r = c.get(f"{base}?academia_id={acad}&aluno_id={alvo['colega_id']}")
+        checar("aluno não abre inscrição de colega",
+               r.status_code == 302 and "Nenhum aluno vinculado" in _flashes(c), r.status_code)
+        r = c.post(base, data={"academia_id": acad, "aluno_id": alvo["colega_id"]})
+        checar("aluno não inscreve colega (POST)",
+               r.status_code == 302 and "Nenhum aluno vinculado" in _flashes(c), r.status_code)
+        # O próprio cadastro continua passando da checagem (só GET).
+        r = c.get(f"{base}?academia_id={acad}&aluno_id={alvo['aluno_id']}")
+        checar("aluno abre a própria inscrição",
+               "Nenhum aluno vinculado" not in _flashes(c), r.status_code)
+        # Pela academia de outra pessoa, nem o próprio aluno_id passa.
+        outra = _um("SELECT id FROM academias WHERE id <> %s ORDER BY id LIMIT 1", (acad,))
+        if outra:
+            r = c.get(f"{base}?academia_id={outra['id']}&aluno_id={alvo['aluno_id']}")
+            checar("aluno não se inscreve por academia que não é a dele",
+                   r.status_code == 302, r.status_code)
+            _flashes(c)
+        # Equipe sem papel de aluno/responsável não usa esta rota.
+        gestor_puro = _um("""SELECT u.id FROM usuarios u JOIN roles_usuario ru ON ru.usuario_id = u.id
+                             JOIN roles r ON r.id = ru.role_id GROUP BY u.id
+                             HAVING SUM(LOWER(r.nome) IN ('gestor academia', 'gestor_academia')) > 0
+                                AND SUM(LOWER(r.nome) IN ('aluno', 'responsavel', 'responsável')) = 0
+                             LIMIT 1""")
+        if gestor_puro:
+            c = _cliente(gestor_puro["id"], "academia")
+            r = c.get(f"{base}?academia_id={acad}")
+            checar("equipe não inscreve pela rota do aluno",
+                   r.status_code == 302 and "Acesso negado" in _flashes(c), r.status_code)
+    finally:
+        ev.get_db_connection, ev._marcar_exames_faixa, ev._evento_encerrado = orig
 
 
 def testar_regra_inscricoes(alvo):
@@ -288,6 +438,9 @@ def main():
         print("Sem usuário gestor para testar.")
         sys.exit(1)
     testar_inscricoes(aluno, gestor, alvo)
+    testar_inscricoes_outras_rotas(aluno, gestor, alvo)
+    testar_rotas_consultam_trava(alvo)
+    testar_inscrever_colega()
     testar_regra_inscricoes(alvo)
     testar_calendario(aluno, gestor)
 
