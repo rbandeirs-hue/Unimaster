@@ -1622,56 +1622,27 @@ def _lista_eventos_competicoes_core(tipo_filtro):
 
 
 def _get_ids_academias(cur):
-    """Ids das academias do usuário (modo academia)."""
-    ids = []
-    # Primeiro: verificar usuarios_academias (prioridade)
-    cur.execute("""
-        SELECT academia_id FROM usuarios_academias WHERE usuario_id = %s ORDER BY academia_id
-    """, (current_user.id,))
-    vinculadas = [r["academia_id"] for r in cur.fetchall()]
-    # Admin não é limitado pelo vínculo explícito: ter sido ligado a três
-    # academias não pode esconder as outras nove. Foi o que aconteceu ao
-    # cadastrar uma academia independente — ela ficava invisível para quem
-    # administra o sistema.
-    if vinculadas and not current_user.has_role("admin"):
-        return vinculadas
-    
-    # Modo academia: gestor_academia/professor só veem academias de usuarios_academias (não id_academia)
-    # Admin fica de fora: ele costuma acumular o papel de gestor_academia,
-    # e esta trava o deixava sem academia nenhuma no modo academia.
-    if (session.get("modo_painel") == "academia"
-            and not current_user.has_role("admin")
+    """Academias do usuário nos eventos: a regra única (utils/academias_usuario,
+    com papel por academia e a academia escolhida na entrada) mais duas
+    reservas que só os eventos usam: a associação da sessão para o gestor de
+    associação sem associação no cadastro, e a academia do cadastro para quem
+    não tem vínculo (aluno, responsável)."""
+    from utils.academias_usuario import academias_ids
+    ids = academias_ids()
+    if ids:
+        return ids
+    # Equipe sem vínculo no modo academia não ganha academia nenhuma.
+    if (session.get("modo_painel") == "academia" and not current_user.has_role("admin")
             and (current_user.has_role("gestor_academia") or current_user.has_role("professor"))):
         return []
-    
-    # Admin: todas as academias
-    if current_user.has_role("admin"):
-        cur.execute("SELECT id FROM academias ORDER BY nome")
-        ids = [r["id"] for r in cur.fetchall()]
-        return ids
-    
-    # Gestor federação: academias da federação
-    if current_user.has_role("gestor_federacao"):
-        cur.execute("""
-            SELECT ac.id FROM academias ac 
-            JOIN associacoes ass ON ass.id = ac.id_associacao 
-            WHERE ass.id_federacao = %s ORDER BY ac.nome
-        """, (getattr(current_user, "id_federacao", None),))
-        ids = [r["id"] for r in cur.fetchall()]
-        return ids
-    
-    # Gestor associação: academias da associação
-    if current_user.has_role("gestor_associacao"):
+    if current_user.has_role("gestor_associacao") and not current_user.has_role("admin"):
         id_assoc = getattr(current_user, "id_associacao", None) or session.get("associacao_gerenciamento_id")
         if id_assoc:
             cur.execute("SELECT id FROM academias WHERE id_associacao = %s ORDER BY nome", (id_assoc,))
-            ids = [r["id"] for r in cur.fetchall()]
-        return ids
-    
-    # Fallback: id_academia (se existir)
+            return [r["id"] for r in cur.fetchall()]
+        return []
     if getattr(current_user, "id_academia", None):
         return [current_user.id_academia]
-    
     return []
 
 
