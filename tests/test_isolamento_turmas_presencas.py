@@ -24,6 +24,16 @@ from app import app                                        # noqa: E402
 from config import get_db_connection                       # noqa: E402
 from blueprints.turmas import routes as tr                 # noqa: E402
 from blueprints.presencas import presencas as pr           # noqa: E402
+from blueprints.presencas import rotas_ata_historico as pah  # noqa: E402
+
+
+def _pr(nome, valor):
+    """Troca o nome em presencas.py e no módulo irmão onde moram ata,
+    histórico e relatório (mesmo blueprint)."""
+    for m in (pr, pah):
+        if hasattr(m, nome):
+            setattr(m, nome, valor)
+
 
 _falhas = []
 
@@ -112,8 +122,8 @@ def main():
     tr._get_academias_ids = lambda: [acad_a]
     tr.carregar_academias_do_usuario = lambda cur: [{"id": acad_a, "nome": "A"}]
     tr.get_db_connection = _ConexaoSemGravar
-    pr.current_user = gestor
-    pr.get_db_connection = _ConexaoSemGravar
+    _pr("current_user", gestor)
+    _pr("get_db_connection", _ConexaoSemGravar)
     app.config["WTF_CSRF_ENABLED"] = False
     try:
         # ---------------- Turmas ----------------
@@ -172,30 +182,30 @@ def main():
         tr.current_user = gestor
 
         # ---------------- Presenças ----------------
-        relatorio = pr.relatorio_presenca_aluno.__wrapped__
-        historico = pr.historico_presenca_ajax.__wrapped__
+        relatorio = pah.relatorio_presenca_aluno.__wrapped__
+        historico = pah.historico_presenca_ajax.__wrapped__
 
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
         try:
             with app.test_request_context("/"):
-                checar("presença: aluno da academia visível", pr._aluno_visivel(cur, aluno_a["id"], acad_a))
+                checar("presença: aluno da academia visível", pah._aluno_visivel(cur, aluno_a["id"], acad_a))
                 checar("presença: aluno de outra academia negado",
-                       not pr._aluno_visivel(cur, aluno_b["id"], acad_a))
-                checar("presença: sem academia válida nega", not pr._aluno_visivel(cur, aluno_a["id"], None))
+                       not pah._aluno_visivel(cur, aluno_b["id"], acad_a))
+                checar("presença: sem academia válida nega", not pah._aluno_visivel(cur, aluno_a["id"], None))
                 checar("chamada: turma própria liberada", pr._turma_da_academia(cur, t_a["TurmaID"], acad_a))
                 checar("chamada: turma alheia negada", not pr._turma_da_academia(cur, t_b["TurmaID"], acad_a))
                 checar("chamada: sem academia nega", not pr._turma_da_academia(cur, t_a["TurmaID"], None))
-                pr.current_user = adm
+                _pr("current_user", adm)
                 checar("presença: admin não é limitado",
-                       pr._aluno_visivel(cur, aluno_b["id"], None)
+                       pah._aluno_visivel(cur, aluno_b["id"], None)
                        and pr._turma_da_academia(cur, t_b["TurmaID"], acad_a))
-                pr.current_user = gestor
+                _pr("current_user", gestor)
         finally:
             conn.close()
 
         # ?academia_id=999999 → filtro devolve None: antes liberava tudo.
-        pr._get_academia_filtro_presencas = lambda: None
+        _pr("_get_academia_filtro_presencas", lambda: None)
         with app.test_request_context(f"/historico_presenca_ajax/{aluno_b['id']}?academia_id=999999"):
             r = historico(aluno_b["id"])
             checar("histórico: academia inexistente não libera aluno", r[1] == 403)
@@ -203,7 +213,7 @@ def main():
             r = relatorio(aluno_b["id"])
             checar("relatório: academia inexistente não libera aluno",
                    getattr(r, "status_code", 200) == 302)
-        pr._get_academia_filtro_presencas = lambda: acad_a
+        _pr("_get_academia_filtro_presencas", lambda: acad_a)
         with app.test_request_context(f"/historico_presenca_ajax/{aluno_b['id']}"):
             r = historico(aluno_b["id"])
             checar("histórico: aluno de outra academia negado", r[1] == 403)
@@ -236,8 +246,9 @@ def main():
     finally:
         tr.current_user, tr._get_academias_ids = orig["tr_user"], orig["tr_ids"]
         tr.carregar_academias_do_usuario, tr.get_db_connection = orig["tr_acads"], orig["tr_db"]
-        pr.current_user, pr._get_academia_filtro_presencas = orig["pr_user"], orig["pr_filtro"]
-        pr.get_db_connection = orig["pr_db"]
+        _pr("current_user", orig["pr_user"])
+        _pr("_get_academia_filtro_presencas", orig["pr_filtro"])
+        _pr("get_db_connection", orig["pr_db"])
 
     # Fluxo real com admin (só GET): a tela de edição abre e não volta para fora.
     if admin:
