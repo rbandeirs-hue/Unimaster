@@ -11,6 +11,8 @@ from config import get_db_connection
 from utils.modalidades import filtro_visibilidade_sql
 from utils.upload_seguro import validar_upload, UploadInvalido
 from utils.acesso_academia import sql_papel_na_academia as _papel_acad
+# Segurança (open redirect): next/referrer só como caminho relativo do site.
+from blueprints.usuarios.routes import _destino_seguro, _referrer_seguro
 
 associacao_bp = Blueprint("associacao", __name__, url_prefix="/associacao")
 
@@ -102,7 +104,7 @@ def painel_associacao():
         flash("Acesso negado.", "danger")
         return redirect(url_for("painel.home"))
 
-    back_url = request.args.get("next") or request.referrer or url_for("associacao.painel_associacao")
+    back_url = _destino_seguro(request.args.get("next"), None) or _referrer_seguro(url_for("associacao.painel_associacao"))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -386,7 +388,7 @@ def cadastro_academia():
         flash("Acesso negado.", "danger")
         return redirect(url_for("painel.home"))
 
-    back_url = request.args.get("next") or request.referrer or url_for("associacao.lista_academias")
+    back_url = _destino_seguro(request.args.get("next"), None) or _referrer_seguro(url_for("associacao.lista_academias"))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -656,7 +658,7 @@ def cadastro_academia():
             cur.close()
             conn.close()
             flash(f"Academia cadastrada com sucesso! Usuário '{gestor_nome}' vinculado como gestor.", "success")
-            return redirect(request.form.get("next") or back_url)
+            return redirect(_destino_seguro(request.form.get("next"), back_url))
 
         # Criar NOVO usuário gestor (login por CPF)
         senha_hash = generate_password_hash(gestor_senha)
@@ -701,7 +703,7 @@ def cadastro_academia():
         cur.close()
         conn.close()
         flash(f"Academia cadastrada com sucesso! Usuário gestor '{gestor_nome}' criado e vinculado.", "success")
-        return redirect(request.form.get("next") or back_url)
+        return redirect(_destino_seguro(request.form.get("next"), back_url))
 
     cur.close()
     conn.close()
@@ -912,7 +914,7 @@ def editar_associacao(associacao_id):
         flash("Acesso negado.", "danger")
         return redirect(url_for("painel.home"))
 
-    back_url = request.args.get("next") or request.referrer
+    back_url = _destino_seguro(request.args.get("next"), None) or _referrer_seguro(None)
     if current_user.has_role("gestor_associacao"):
         back_url = back_url or url_for("associacao.configuracoes_associacao", associacao_id=associacao_id)
     else:
@@ -1027,7 +1029,7 @@ def editar_associacao(associacao_id):
             cur.close()
             conn.close()
             flash("Associação atualizada com sucesso!", "success")
-            redirect_url = request.form.get("next") or back_url
+            redirect_url = _destino_seguro(request.form.get("next"), back_url)
             return redirect(redirect_url)
 
     cur.close()
@@ -1062,7 +1064,7 @@ def editar_academia(academia_id):
         flash("Acesso negado.", "danger")
         return redirect(url_for("painel.home"))
 
-    back_url = request.args.get("next") or request.referrer
+    back_url = _destino_seguro(request.args.get("next"), None) or _referrer_seguro(None)
     if current_user.has_role("gestor_academia") or current_user.has_role("professor"):
         back_url = back_url or url_for("academia.configuracoes_academia", academia_id=academia_id)
     else:
@@ -1358,7 +1360,7 @@ def editar_academia(academia_id):
             cur.close()
             conn.close()
             flash("Academia atualizada com sucesso!", "success")
-            redirect_url = request.form.get("next") or back_url
+            redirect_url = _destino_seguro(request.form.get("next"), back_url)
             return redirect(redirect_url)
 
     cur.close()
@@ -1399,7 +1401,7 @@ def _pode_gerir_gestores(cur, academia_id):
 def definir_gestor_responsavel(academia_id):
     """Define qual gestor (usuário) é o responsável da academia."""
     usuario_id = request.form.get("usuario_id", type=int)
-    volta = request.form.get("next") or url_for("associacao.editar_academia", academia_id=academia_id)
+    volta = _destino_seguro(request.form.get("next"), None) or url_for("associacao.editar_academia", academia_id=academia_id)
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
@@ -1425,7 +1427,7 @@ def definir_gestor_responsavel(academia_id):
 def remover_gestor(academia_id):
     """Remove o vínculo de gestão de um usuário com a academia."""
     usuario_id = request.form.get("usuario_id", type=int)
-    volta = request.form.get("next") or url_for("associacao.editar_academia", academia_id=academia_id)
+    volta = _destino_seguro(request.form.get("next"), None) or url_for("associacao.editar_academia", academia_id=academia_id)
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:

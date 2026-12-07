@@ -171,7 +171,8 @@ def cadastro_usuario():
     if not require_admin_or_gestor():
         return redirect(url_for("painel.home"))
 
-    back_url = request.args.get("next") or request.referrer or url_for("usuarios.lista_usuarios")
+    back_url = (_destino_seguro(request.args.get("next"), None)
+                or _referrer_seguro(url_for("usuarios.lista_usuarios")))
 
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
@@ -326,7 +327,7 @@ def cadastro_usuario():
                 flash("Usuário cadastrado. Nenhum aluno com este CPF foi encontrado para vínculo automático — use a edição do usuário para vincular ou cadastrar o aluno.", "warning")
         else:
             flash("Usuário cadastrado com sucesso!", "success")
-        redirect_url = request.form.get("next") or back_url
+        redirect_url = _destino_seguro(request.form.get("next"), back_url)
         return redirect(redirect_url)
 
     cursor.close()
@@ -430,6 +431,70 @@ def _pode_editar_usuario(usuario):
     return False
 
 
+_PAPEIS_GLOBAIS = ("admin", "gestor_associacao", "gestor_federacao")
+
+
+def _alvo_protegido(cur, alvo_id):
+    """Segurança: o alvo está acima de quem edita? Então quem edita não troca
+    senha/CPF/papéis nem inativa (evita tomada de conta).
+
+    Admin: nunca limitado. Gestor de associação/federação: só não mexe em admin.
+    Demais (gestor de academia): não mexe em quem tem papel global nem em quem
+    é gestor de academia onde ele próprio não é gestor. Na dúvida, protege.
+    """
+    try:
+        if current_user.has_role("admin") or int(alvo_id) == int(current_user.id):
+            return False
+        from utils.acesso_academia import escopo_amplo, tem_papel_por_academia
+        cur.execute("""SELECT r.chave FROM roles_usuario ru JOIN roles r ON r.id = ru.role_id
+                       WHERE ru.usuario_id = %s""", (alvo_id,))
+        chaves = {r["chave"] for r in cur.fetchall()}
+        if escopo_amplo():
+            return "admin" in chaves
+        if chaves & set(_PAPEIS_GLOBAIS):
+            return True
+        if "gestor_academia" not in chaves:
+            return False
+
+        def _academias_gestor(uid):
+            # Academias em que `uid` é gestor (papel 0 = global = todas as vinculadas).
+            cur.execute("SELECT academia_id FROM usuarios_academias WHERE usuario_id = %s", (uid,))
+            vinculadas = {int(r["academia_id"]) for r in cur.fetchall()}
+            if not tem_papel_por_academia(cur):
+                return vinculadas
+            cur.execute("""SELECT ru.academia_id FROM roles_usuario ru JOIN roles r ON r.id = ru.role_id
+                           WHERE ru.usuario_id = %s AND r.chave = 'gestor_academia'""", (uid,))
+            ids = {int(r["academia_id"] or 0) for r in cur.fetchall()}
+            return (ids - {0}) | (vinculadas if 0 in ids else set())
+
+        return not _academias_gestor(alvo_id) <= _academias_gestor(current_user.id)
+    except Exception:
+        current_app.logger.exception("Checagem de usuário protegido")
+        return True
+
+
+def _destino_seguro(url, padrao):
+    """Segurança (open redirect): só caminho relativo do próprio site — começa
+    com "/", sem "//" nem "\\". URL absoluta do mesmo host vira caminho."""
+    from urllib.parse import urlparse
+    if url and not url.startswith("/"):
+        p = urlparse(url)
+        if p.scheme in ("http", "https") and p.netloc == request.host:
+            url = (p.path or "/") + ("?" + p.query if p.query else "")
+        else:
+            return padrao
+    # Tab/quebra de linha somem no navegador ("/\t/x" vira "//x"): recusa.
+    if (url and url.startswith("/") and not url.startswith("//") and "\\" not in url
+            and not any(ord(c) < 32 or ord(c) == 127 for c in url)):
+        return url
+    return padrao
+
+
+def _referrer_seguro(padrao):
+    """Referrer só se for do próprio site (vira caminho relativo)."""
+    return _destino_seguro(request.referrer, padrao)
+
+
 @bp_usuarios.route("/editar/<int:user_id>", methods=["GET", "POST"])
 @login_required
 def editar_usuario(user_id):
@@ -449,9 +514,12 @@ def editar_usuario(user_id):
         cursor.close()
         db.close()
         flash("Você não tem permissão para editar este usuário.", "danger")
-        return redirect(request.args.get("next") or request.referrer or url_for("painel.home"))
+        return redirect(_destino_seguro(request.args.get("next"), None) or _referrer_seguro(url_for("painel.home")))
 
-    back_url = request.args.get("next") or request.referrer or url_for("usuarios.lista_usuarios")
+    back_url = (_destino_seguro(request.args.get("next"), None)
+                or _referrer_seguro(url_for("usuarios.lista_usuarios")))
+    # Segurança: alvo acima de quem edita — senha, CPF e papéis ficam intocados.
+    alvo_protegido = _alvo_protegido(cursor, user_id)
 
     # Carregar roles disponíveis (com chave para aluno/responsavel)
     cursor.execute("SELECT id, nome, COALESCE(chave, LOWER(REPLACE(nome,' ','_'))) as chave FROM roles ORDER BY nome")
@@ -586,6 +654,13 @@ def editar_usuario(user_id):
 
         # CPF: validar, garantir unicidade e atualizar (sincronizando com o aluno vinculado se houver)
         cpf_form = _so_digitos(request.form.get("cpf") or "")
+        if alvo_protegido:
+            # Segurança: credenciais de quem está acima de quem edita não mudam aqui.
+            if nova_senha or (cpf_form and cpf_form != _so_digitos(usuario.get("cpf") or "")):
+                flash("Senha, CPF e papéis deste usuário só podem ser alterados pela administração.",
+                      "warning")
+            nova_senha = None
+            cpf_form = ""
         if cpf_form:
             if not _valida_cpf(cpf_form):
                 flash("CPF inválido. Verifique e tente novamente.", "danger")
@@ -664,6 +739,8 @@ def editar_usuario(user_id):
         # Papel por academia (MM-14): os papéis de academia marcados aqui valem
         # só na academia desta tela — gestor numa e aluno noutra não se misturam.
         from utils.acesso_academia import gravar_papeis
+        if alvo_protegido:
+            roles_visiveis_ids = []  # Segurança: papéis do alvo protegido não mudam.
         gravar_papeis(cursor, user_id,
                       [r for r in roles_novas if str(r) in _pode_dar],
                       roles_visiveis_ids,
@@ -836,7 +913,7 @@ def editar_usuario(user_id):
 
         db.commit()
         flash("Usuário atualizado com sucesso!", "success")
-        redirect_url = request.form.get("next") or back_url
+        redirect_url = _destino_seguro(request.form.get("next"), back_url)
         return redirect(redirect_url)
 
     cursor.close()
@@ -900,14 +977,10 @@ def meu_perfil():
     user_id = current_user.id
     next_url = request.args.get("next") or request.form.get("next")
     
-    # Validar URL segura
-    if next_url:
-        parsed = urlparse(next_url)
-        # Permitir apenas URLs relativas ou do mesmo host
-        if parsed.netloc and parsed.netloc not in ['', 'www.rmservicosnet.com.br', 'rmservicosnet.com.br']:
-            next_url = None
-    
-    back_url = next_url or request.referrer or url_for("painel.home")
+    # Segurança: só caminho relativo (o filtro antigo deixava passar "/\\host").
+    next_url = _destino_seguro(next_url, None)
+
+    back_url = next_url or _referrer_seguro(url_for("painel.home"))
 
     db = None
     cursor = None
@@ -1016,10 +1089,7 @@ def meu_perfil():
                             propagar_foto_usuario_para_aluno(cursor, user_id, foto_filename)
                         db.commit()
                         # Validar URL de redirecionamento
-                        redirect_url = request.form.get("next") or back_url
-                        parsed_redirect = urlparse(redirect_url)
-                        if parsed_redirect.netloc and parsed_redirect.netloc not in ['', 'www.rmservicosnet.com.br', 'rmservicosnet.com.br']:
-                            redirect_url = url_for("painel.home")
+                        redirect_url = _destino_seguro(request.form.get("next"), back_url)
                         return redirect(redirect_url)
                 except Exception as e:
                     db.rollback()
@@ -1051,7 +1121,7 @@ def meu_perfil():
 def sincronizar_foto_aluno():
     """Copia a foto do aluno vinculado para o usuário."""
     user_id = current_user.id
-    back_url = request.form.get("next") or request.referrer or url_for("usuarios.meu_perfil")
+    back_url = _destino_seguro(request.form.get("next"), None) or _referrer_seguro(url_for("usuarios.meu_perfil"))
 
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
@@ -1137,7 +1207,9 @@ def toggle_ativo(user_id):
         if not usuario:
             return jsonify({"ok": False, "error": "Usuário não encontrado."}), 404
 
-        if not _pode_editar_usuario(usuario):
+        # Segurança: inativar quem está acima de quem edita (admin, associação,
+        # gestor de outra academia) também é tomada de conta.
+        if not _pode_editar_usuario(usuario) or _alvo_protegido(cursor, user_id):
             return jsonify({"ok": False, "error": "Sem permissão para alterar este usuário."}), 403
 
         novo = 0 if usuario["ativo"] else 1
@@ -1174,7 +1246,7 @@ def excluir_usuario(user_id):
     Volta para a tela de onde veio, para não jogar o gestor de academia numa lista
     que ele não estava usando.
     """
-    destino = request.referrer or url_for("usuarios.lista_usuarios")
+    destino = _referrer_seguro(url_for("usuarios.lista_usuarios"))
 
     if not require_admin():
         return redirect(destino)

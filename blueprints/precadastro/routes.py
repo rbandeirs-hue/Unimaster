@@ -16,6 +16,8 @@ from werkzeug.security import generate_password_hash
 from urllib.parse import quote
 
 from utils.permissoes import somente_gestao
+# Segurança (open redirect): referrer só como caminho relativo do site.
+from blueprints.usuarios.routes import _referrer_seguro
 # Dias para pagar a matrícula, contados da inscrição. É o vencimento que a
 # régua de cobrança usa para saber quando avisar.
 PRAZO_MATRICULA_DIAS = 3
@@ -170,8 +172,13 @@ def _get_academia_filtro():
         return ids[0], academias
     raw = request.args.get("academia_id", type=str)
     if raw is not None:
-        aid = int(raw) if raw and raw != "0" else None
-        if aid is not None:
+        try:
+            aid = int(raw) if raw and raw != "0" else None
+        except ValueError:
+            aid = None
+        # Segurança: só grava na sessão academia que o usuário pode ver — antes
+        # gravava o valor da URL e o resto do sistema confiava nele.
+        if aid is not None and aid in ids:
             session["academia_gerenciamento_id"] = aid
             session["finance_academia_id"] = aid
     else:
@@ -1305,7 +1312,7 @@ def matricula_pagamento(precad_id):
                 p.get("matricula_valor"), p.get("matricula_status"))):
         flash("Este pré-cadastro não tem matrícula com cobrança.", "warning")
         return redirect(url_for("precadastro.lista", academia_id=p["academia_id"]))
-    back_url = request.referrer or url_for("precadastro.lista", academia_id=p["academia_id"])
+    back_url = _referrer_seguro(None) or url_for("precadastro.lista", academia_id=p["academia_id"])
     cupons_disp = _cupons_ativos(p["academia_id"])
     if _quer_parcial():
         return render_template("precadastro/_matricula_pagamento_conteudo.html",
@@ -1402,7 +1409,7 @@ def matricula_trocar_cupom(precad_id):
     a cobrança, porque a antiga carrega o valor velho.
     """
     academia_id, _ = _get_academia_filtro()
-    destino = request.referrer or url_for("precadastro.lista", academia_id=academia_id)
+    destino = _referrer_seguro(None) or url_for("precadastro.lista", academia_id=academia_id)
     novo_codigo = (request.form.get("cupom") or "").strip().upper()
 
     conn = get_db_connection()
@@ -1542,7 +1549,7 @@ def matricula_registrar_pagamento(precad_id):
         sugerido = p.get("matricula_valor") or p.get("valor_matricula") or 0
         ctx = dict(p=p, formas=formas, valor_sugerido=float(sugerido or 0),
                    hoje=date.today().isoformat(),
-                   back_url=request.referrer or destino)
+                   back_url=_referrer_seguro(None) or destino)
         if _quer_parcial():
             return render_template("precadastro/_matricula_registrar_conteudo.html", **ctx)
         return render_template("precadastro/registrar_pagamento_matricula.html", **ctx)
@@ -1594,7 +1601,7 @@ def matricula_registrar_pagamento(precad_id):
 def matricula_reenviar_email(precad_id):
     """Reenvia o link de pagamento da matrícula ao e-mail do responsável financeiro."""
     academia_id, _ = _get_academia_filtro()
-    destino = request.referrer or url_for("precadastro.lista")
+    destino = _referrer_seguro(None) or url_for("precadastro.lista")
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     cur.execute(
@@ -1793,7 +1800,7 @@ def enviar_pos_aula(aula_id):
     A rotina de hora em hora já faz isso sozinha no dia seguinte; o botão
     serve para mandar antes ou reenviar.
     """
-    destino = request.referrer or url_for("precadastro.lista")
+    destino = _referrer_seguro(None) or url_for("precadastro.lista")
     conn = get_db_connection(); cur = conn.cursor(dictionary=True)
     try:
         cur.execute("""SELECT v.id_academia FROM aulas_experimentais ae
@@ -1811,8 +1818,14 @@ def enviar_pos_aula(aula_id):
 
 
 @bp_precadastro.route("/verificar-email", methods=["POST"])
+@login_required
 def verificar_email():
-    """Verifica se um email já existe (AJAX)."""
+    """Verifica se um email já existe (AJAX).
+
+    Segurança: sem login respondia a qualquer um se o e-mail existe (enumeração
+    de contas); agora só equipe (login + `somente_gestao`). Nenhum template ou
+    JS chama esta rota hoje — candidata a remoção.
+    """
     from flask import jsonify
     data = request.get_json()
     email = (data.get("email") or "").strip().lower() if data else ""
