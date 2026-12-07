@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app import app                                      # noqa: E402
+from tests._espelho import espelhar  # noqa: E402
 from config import get_db_connection                     # noqa: E402
 from blueprints.financeiro import routes as fin_routes   # noqa: E402
 from blueprints.aluno import alunos as alunos_bp         # noqa: E402
@@ -98,17 +99,18 @@ def main():
         import utils.cobranca_familia as cf
         orig_baixar, orig_ids = cf.baixar_grupo, fin_routes._get_academias_ids
         cf.baixar_grupo = lambda *a, **k: chamadas.append(a) or True
-        fin_routes._get_academias_ids = lambda: [-12345]
+        espelhar(fin_routes, "_get_academias_ids", lambda: [-12345])
         try:
             with app.test_request_context("/"):
                 r = fin_routes._quitar_familia_se_grupo(grupo["registro_id"], tipo=grupo["origem"])
             checar("família de outra academia não é quitada", r is None and not chamadas, (r, chamadas))
-            fin_routes._get_academias_ids = lambda: [grupo["id_academia"]]
+            espelhar(fin_routes, "_get_academias_ids", lambda: [grupo["id_academia"]])
             with app.test_request_context("/"):
                 fin_routes._quitar_familia_se_grupo(grupo["registro_id"], tipo=grupo["origem"])
             checar("família da própria academia segue quitável", len(chamadas) == 1, chamadas)
         finally:
-            cf.baixar_grupo, fin_routes._get_academias_ids = orig_baixar, orig_ids
+            cf.baixar_grupo = orig_baixar
+            espelhar(fin_routes, "_get_academias_ids", orig_ids)
     else:
         print("  PULADO   sem cobrança familiar para testar")
 

@@ -149,7 +149,9 @@ def main():
     # Era a origem do caso: sem campo de complemento, o apartamento ia para o
     # número da casa ("138 Apto 301") e estourava a coluna na promoção.
     import re as _re
-    fonte = (ROOT / "blueprints" / "precadastro" / "routes.py").read_text(encoding="utf-8")
+    # routes.py foi dividido (rotas_*.py, mesmo blueprint): lê o pacote todo.
+    fonte = "\n".join(f.read_text(encoding="utf-8")
+                      for f in sorted((ROOT / "blueprints" / "precadastro").glob("*.py")))
     bloco = _re.search(r'"""INSERT INTO pre_cadastro\s*\((.*?)\)\s*VALUES \((.*?)\)"""',
                        fonte, _re.S)
     checar("14. a matrícula pública grava o complemento", bool(bloco) and

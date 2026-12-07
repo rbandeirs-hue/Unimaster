@@ -28,6 +28,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app import app                                      # noqa: E402
+from tests._espelho import espelhar  # noqa: E402
 from config import get_db_connection                     # noqa: E402
 from blueprints.calendario import routes as cal          # noqa: E402
 from blueprints.eventos_competicoes import routes as ev  # noqa: E402
@@ -179,7 +180,7 @@ def testar_rotas_consultam_trava(alvo):
         chamadas.append((evento_id, academia_id))
         return False
 
-    ev._pode_operar_inscricoes = espiao
+    espelhar(ev, "_pode_operar_inscricoes", espiao)
     try:
         c = _cliente(admin["id"], "associacao")
         casos = (("aderir", "post", "/eventos-competicoes/aderir/0"),
@@ -198,7 +199,7 @@ def testar_rotas_consultam_trava(alvo):
                    r.status_code == 302 and "Acesso negado" in _flashes(c)
                    and (0, acad) in chamadas, f"{r.status_code} {chamadas}")
     finally:
-        ev._pode_operar_inscricoes = orig
+        espelhar(ev, "_pode_operar_inscricoes", orig)
 
 
 def testar_inscricoes_outras_rotas(aluno, gestor, alvo):
@@ -245,9 +246,9 @@ def testar_inscrever_colega():
         return
     ev_id, acad = alvo["evento_id"], alvo["id_academia"]
     orig = (ev.get_db_connection, ev._marcar_exames_faixa, ev._evento_encerrado)
-    ev.get_db_connection = lambda: _ConexaoSemGravar(orig[0]())
-    ev._marcar_exames_faixa = lambda cur, evs: [dict(e, exame_faixa=False) for e in evs]
-    ev._evento_encerrado = lambda e: False
+    espelhar(ev, "get_db_connection", lambda: _ConexaoSemGravar(orig[0]()))
+    espelhar(ev, "_marcar_exames_faixa", lambda cur, evs: [dict(e, exame_faixa=False) for e in evs])
+    espelhar(ev, "_evento_encerrado", lambda e: False)
     try:
         # Modo academia: no modo aluno, a cobrança de cadastro completo (app.py)
         # desvia antes da rota quando o cadastro do aluno está pendente.
@@ -282,7 +283,9 @@ def testar_inscrever_colega():
             checar("equipe não inscreve pela rota do aluno",
                    r.status_code == 302 and "Acesso negado" in _flashes(c), r.status_code)
     finally:
-        ev.get_db_connection, ev._marcar_exames_faixa, ev._evento_encerrado = orig
+        espelhar(ev, "get_db_connection", orig[0])
+        espelhar(ev, "_marcar_exames_faixa", orig[1])
+        espelhar(ev, "_evento_encerrado", orig[2])
 
 
 def testar_regra_inscricoes(alvo):
@@ -313,29 +316,30 @@ def testar_regra_inscricoes(alvo):
             from flask import session
             session["modo_painel"] = "academia"
             # Mesmo que a academia apareça no escopo, aluno/responsável não operam.
-            ev._get_ids_academias = lambda c: [acad_b]
+            espelhar(ev, "_get_ids_academias", lambda c: [acad_b])
             for papel in ("aluno", "responsavel"):
-                ev.current_user = _U(papel, id_academia=acad_b)
+                espelhar(ev, "current_user", _U(papel, id_academia=acad_b))
                 checar(f"regra: {papel} da própria academia não opera inscrições",
                        not ev._pode_operar_inscricoes(cur, ev_id, acad_b))
-            ev.current_user = _U("gestor_academia")
+            espelhar(ev, "current_user", _U("gestor_academia"))
             checar("regra: gestor com a academia no escopo opera",
                    ev._pode_operar_inscricoes(cur, ev_id, acad_b))
-            ev._get_ids_academias = lambda c: [-12345]
+            espelhar(ev, "_get_ids_academias", lambda c: [-12345])
             checar("regra: gestor sem a academia no escopo não opera",
                    not ev._pode_operar_inscricoes(cur, ev_id, acad_b))
             if assoc_ev:
-                ev.current_user = _U("gestor_associacao", id_associacao=assoc_ev)
+                espelhar(ev, "current_user", _U("gestor_associacao", id_associacao=assoc_ev))
                 checar("regra: associação organizadora do evento opera",
                        ev._pode_operar_inscricoes(cur, ev_id, acad_b))
-                ev.current_user = _U("gestor_associacao", id_associacao=-12345)
+                espelhar(ev, "current_user", _U("gestor_associacao", id_associacao=-12345))
                 checar("regra: associação que não organiza o evento não opera",
                        not ev._pode_operar_inscricoes(cur, ev_id, acad_b))
-            ev.current_user = _U("admin")
+            espelhar(ev, "current_user", _U("admin"))
             checar("regra: admin opera qualquer academia",
                    ev._pode_operar_inscricoes(cur, ev_id, acad_b))
     finally:
-        ev.current_user, ev._get_ids_academias = orig_user, orig_ids
+        espelhar(ev, "current_user", orig_user)
+        espelhar(ev, "_get_ids_academias", orig_ids)
         conn.close()
 
 
