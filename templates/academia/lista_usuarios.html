@@ -209,6 +209,9 @@
               {% elif not u.cpf %}
               <span class="lst-sub">CPF pendente</span>
               {% endif %}
+              <span class="lst-sub" title="{{ u.ultimo_acesso.strftime('%d/%m/%Y %H:%M') if u.ultimo_acesso else 'Sem acesso registrado (o registro começou em 07/12/2026)' }}">
+                <i class="bi bi-clock-history"></i> {{ ('Último acesso ' ~ (u.ultimo_acesso|ultimo_acesso)) if u.ultimo_acesso else 'Sem acesso registrado' }}
+              </span>
             </span>
           </div>
 

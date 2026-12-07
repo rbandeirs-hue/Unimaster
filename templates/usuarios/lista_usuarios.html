@@ -58,6 +58,9 @@
                                 {% if usuario.aluno_nome %}
                                 <small class="text-muted">Aluno: {{ usuario.aluno_nome }}</small>
                                 {% endif %}
+                                <small class="text-muted" title="{{ usuario.ultimo_acesso.strftime('%d/%m/%Y %H:%M') if usuario.ultimo_acesso else 'O registro começou em 07/12/2026' }}">
+                                  <i class="bi bi-clock-history"></i> {{ ('Último acesso ' ~ (usuario.ultimo_acesso|ultimo_acesso)) if usuario.ultimo_acesso else 'Sem acesso registrado' }}
+                                </small>
                             </div>
                         </div>
                     </td>

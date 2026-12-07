@@ -97,7 +97,7 @@ def lista_usuarios():
     if busca:
         cursor.execute("""
             SELECT 
-                u.id, u.nome, u.email, u.criado_em,
+                u.id, u.nome, u.email, u.criado_em, u.ultimo_acesso,
                 COALESCE(u.ativo, 1) AS ativo
             FROM usuarios u
             WHERE nome LIKE %s OR email LIKE %s
@@ -106,7 +106,7 @@ def lista_usuarios():
         """, (f"%{busca}%", f"%{busca}%", por_pagina, offset))
     else:
         cursor.execute("""
-            SELECT id, nome, email, criado_em,
+            SELECT id, nome, email, criado_em, ultimo_acesso,
                    COALESCE(ativo, 1) AS ativo
             FROM usuarios
             ORDER BY nome

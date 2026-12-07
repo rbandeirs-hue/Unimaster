@@ -17,3 +17,13 @@ capture_output = True
 # Flask-SocketIO está com async_mode='threading'; workers múltiplos exigem sticky sessions
 # no Nginx para o mesmo cliente ir sempre ao mesmo worker (ver deploy/nginx-unimaster.conf).
 proc_name = "unimaster"
+
+
+def worker_abort(worker):
+    """Timeout do worker (SIGABRT): grava em logs/travamentos.log qual requisição
+    travou e em que linha do código (utils/monitor_lentidao.py)."""
+    try:
+        from utils.monitor_lentidao import registrar_travamento
+        registrar_travamento(worker.pid)
+    except Exception:
+        pass

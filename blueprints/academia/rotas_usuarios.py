@@ -323,6 +323,15 @@ def lista_usuarios():
             for u in usuarios:
                 u["roles"] = roles_por_usuario.get(u["id"], [])
 
+            # Último acesso (utils/ultimo_acesso.py).
+            try:
+                cur.execute(f"SELECT id, ultimo_acesso FROM usuarios WHERE id IN ({ph})", tuple(ids_usuarios))
+                _ua = {r["id"]: r["ultimo_acesso"] for r in cur.fetchall()}
+                for u in usuarios:
+                    u["ultimo_acesso"] = _ua.get(u["id"])
+            except Exception:
+                pass
+
             # Acesso de cada gestor/professor nesta academia (MM-13): a lista
             # mostra quem é gestor principal e quem tem acesso restrito.
             try:

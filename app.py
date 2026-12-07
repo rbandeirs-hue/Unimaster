@@ -141,6 +141,17 @@ csrf.exempt(bp_cronometro_tv)
 
 
 # ============================================================
+# 🔹 Requisições lentas/travadas (logs/lentas.log, logs/travamentos.log)
+#    e último acesso de cada usuário. O monitor vem antes dos outros
+#    before_request para medir também o tempo deles.
+# ============================================================
+from utils import monitor_lentidao as _monitor_lentidao, ultimo_acesso as _ultimo_acesso
+_monitor_lentidao.init_app(app)
+_ultimo_acesso.init_app(app)
+app.jinja_env.filters["ultimo_acesso"] = _ultimo_acesso.descrever
+
+
+# ============================================================
 # 🔹 Headers de segurança HTTP
 # ============================================================
 @app.after_request
